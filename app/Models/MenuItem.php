@@ -38,6 +38,11 @@ class MenuItem extends Model
             : route('menu-images.show', ['filename' => basename($this->image_path)], absolute: false);
     }
 
+    public function displayImageUrl(): string
+    {
+        return $this->imageUrl() ?? asset('images/menu-item-placeholder.webp');
+    }
+
     #[Scope]
     protected function available(Builder $query): void
     {

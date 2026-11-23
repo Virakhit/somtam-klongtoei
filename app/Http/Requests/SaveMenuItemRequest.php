@@ -2,18 +2,30 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Ingredient;
 use App\Models\MenuOption;
 use App\Services\MenuCatalog;
+use App\Support\InventoryRecipeInput;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class SaveMenuItemRequest extends FormRequest
 {
+    public function authorize(): bool
+    {
+        return ! $this->hasRecipeFields() || $this->user()->can('manage', Ingredient::class);
+    }
+
     public function rules(): array
     {
         $price = ['bail', 'required', 'regex:/\A[0-9]{1,5}(?:\.[0-9]{1,2})?\z/'];
         $existingId = ['nullable', 'integer', 'min:1', 'distinct', Rule::prohibitedIf($this->isMethod('post'))];
+        $recipeRules = $this->hasRecipeFields() ? InventoryRecipeInput::rules() : [];
+
+        if ($recipeRules !== [] && $this->isMethod('post')) {
+            $recipeRules['recipe_version'][] = 'max:0';
+        }
 
         return [
             'name' => ['required', 'string', 'max:120'],
@@ -31,6 +43,7 @@ class SaveMenuItemRequest extends FormRequest
             'spice_levels.*.id' => $existingId,
             'spice_levels.*.name' => ['required', 'string', 'max:80', 'distinct:ignore_case'],
             'spice_levels.*.price' => $price,
+            ...$recipeRules,
         ];
     }
 
@@ -57,6 +70,7 @@ class SaveMenuItemRequest extends FormRequest
             'integer' => ':attribute มีรูปแบบไม่ถูกต้อง',
             'min' => ':attribute มีรูปแบบไม่ถูกต้อง',
             'prohibited' => 'เพิ่มเมนูด้วยตัวเลือกใหม่เท่านั้น',
+            ...InventoryRecipeInput::messages(),
         ];
     }
 
@@ -115,6 +129,11 @@ class SaveMenuItemRequest extends FormRequest
         }
 
         return $options;
+    }
+
+    private function hasRecipeFields(): bool
+    {
+        return $this->hasAny(['recipe_version', 'lines']);
     }
 
     private function satang(string $baht): int

@@ -2,7 +2,7 @@
 
 @php
     $canCreateMenu = auth()->user()->can('create', App\Models\MenuItem::class);
-    $showCreateModal = $canCreateMenu && $errors->any() && old('_menu_modal') === '1';
+    $showCreateModal = $canCreateMenu && ! $editMenuItem && $errors->any() && old('_menu_modal') === '1';
 @endphp
 
 @section('menu-head')
@@ -15,7 +15,7 @@
     <div class="workspace-heading menu-heading">
         <div>
             <h1>จัดการเมนูอาหาร</h1>
-            <p>จัดการราคา ตัวเลือก และสถานะขาย</p>
+            <p>{{ $canCreateMenu ? 'จัดการราคา ตัวเลือก สูตรวัตถุดิบ และสถานะขาย' : 'จัดการราคา ตัวเลือก และสถานะขาย' }}</p>
         </div>
         @if ($canCreateMenu)
             <a class="menu-button menu-button--primary" href="{{ route('back-office.menu.create') }}"
@@ -51,13 +51,16 @@
                             <tr role="row">
                                 <th scope="row">
                                     <div class="menu-item__summary">
-                                        @if ($imageUrl = $item->imageUrl())
-                                            <img class="menu-item__image" src="{{ $imageUrl }}" alt="" width="56" height="56" loading="lazy">
-                                        @endif
+                                        <img class="menu-item__image" src="{{ $item->displayImageUrl() }}" alt="" width="56" height="56" loading="lazy">
                                         <div>
                                             <strong class="menu-item__name">{{ $item->name }}</strong>
                                             @if ($item->description !== null)
                                                 <p class="menu-item__description">{{ $item->description }}</p>
+                                            @endif
+                                            @if (isset($ingredients) && ! $item->trashed())
+                                                @php($ingredientCount = count($item->inventoryRecipe?->lines ?? []))
+                                                <a class="menu-recipe-link" href="{{ route('back-office.inventory.recipes.edit', $item) }}"
+                                                    aria-label="สูตรวัตถุดิบ {{ $item->name }}">{{ $ingredientCount > 0 ? 'สูตรใช้วัตถุดิบ '.$ingredientCount.' ชนิด' : 'กำหนดสูตรวัตถุดิบ' }}</a>
                                             @endif
                                         </div>
                                     </div>
@@ -103,7 +106,9 @@
                                                 </form>
                                             @endcan
                                             @can('update', $item)
-                                                <a class="menu-button" href="{{ route('back-office.menu.edit', $item) }}" aria-label="แก้ไข {{ $item->name }}">แก้ไข</a>
+                                                <a class="menu-button" href="{{ route('back-office.menu.edit', $item) }}"
+                                                    aria-label="แก้ไข {{ $item->name }}" aria-haspopup="dialog" aria-controls="menu-edit-dialog"
+                                                    data-menu-edit-open="{{ $item->id }}">แก้ไข</a>
                                             @endcan
                                         </div>
                                     @else
@@ -131,18 +136,38 @@
     </section>
 
     @if ($canCreateMenu)
-        <dialog id="menu-create-dialog" class="menu-create-dialog" aria-labelledby="menu-create-title"
+        <dialog id="menu-create-dialog" class="menu-dialog" aria-labelledby="menu-create-title"
             @if ($showCreateModal) open @endif>
-            <header class="menu-create-dialog__heading">
+            <header class="menu-dialog__heading">
                 <h2 id="menu-create-title">เพิ่มเมนู</h2>
-                <a class="menu-button" href="{{ request()->fullUrl() }}" data-menu-create-close>ปิด</a>
+                <a class="menu-button" href="{{ request()->fullUrl() }}" data-menu-dialog-close>ปิด</a>
             </header>
 
             @if ($showCreateModal)
                 @include('back-office.menu.errors', ['focusErrors' => true])
             @endif
 
-            @include('back-office.menu.item-form', ['menuItem' => new App\Models\MenuItem, 'inModal' => true])
+            @include('back-office.menu.item-form', [
+                'menuItem' => new App\Models\MenuItem,
+                'inModal' => true,
+                'restoreInput' => $showCreateModal,
+            ])
         </dialog>
+
+        @if ($editMenuItem || $items->contains(fn ($item) => auth()->user()->can('update', $item)))
+            <dialog id="menu-edit-dialog" class="menu-dialog" aria-labelledby="menu-edit-title"
+                data-menu-edit-item="{{ $editMenuItem?->id }}" @if ($editMenuItem) open @endif>
+                <header class="menu-dialog__heading">
+                    <h2 id="menu-edit-title">แก้ไขเมนู</h2>
+                    <a class="menu-button" href="{{ request()->fullUrl() }}" data-menu-dialog-close>ปิด</a>
+                </header>
+
+                <div data-menu-edit-content>
+                    @if ($editMenuItem)
+                        @include('back-office.menu.edit-dialog-content', ['menuItem' => $editMenuItem, 'restoreInput' => true])
+                    @endif
+                </div>
+            </dialog>
+        @endif
     @endif
 @endsection

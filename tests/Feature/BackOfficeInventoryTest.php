@@ -125,6 +125,48 @@ class BackOfficeInventoryTest extends TestCase
         $this->get($index)->assertOk()->assertSee('ยังไม่มีสูตร');
     }
 
+    public function test_menu_and_inventory_forms_share_the_recipe_without_overwriting_concurrent_changes(): void
+    {
+        $manager = $this->user(BackOfficeRole::Shop);
+        $ingredient = Ingredient::create(['name' => 'มะละกอ', 'base_unit' => 'กรัม']);
+        $index = route('back-office.menu.index');
+        $store = route('back-office.menu.store');
+        $menuData = ['name' => 'ตำไทย', 'price' => '65'];
+        $lines = [['ingredient_id' => $ingredient->id, 'quantity' => '150.5']];
+
+        $this->actingAs($manager)->get($index)->assertOk()->assertSee('มะละกอ (กรัม)');
+        $this->postJson($store, $menuData + ['lines' => $lines])->assertJsonValidationErrors('recipe_version');
+        $this->assertDatabaseCount('menu_items', 0);
+        $this->post($store, $menuData + ['recipe_version' => 0, 'lines' => $lines])->assertRedirect($index);
+
+        $menu = MenuItem::query()->sole();
+        $recipe = $menu->inventoryRecipe;
+        $edit = route('back-office.menu.edit', $menu);
+        $update = route('back-office.menu.update', $menu);
+        $inventoryEdit = route('back-office.inventory.recipes.edit', $menu);
+        $this->get($index)->assertOk()->assertSee($inventoryEdit)->assertSee('สูตรใช้วัตถุดิบ 1 ชนิด');
+        $this->get($edit)->assertOk()->assertSee('150.5');
+        $this->get($inventoryEdit)->assertOk()->assertSee($edit)->assertSee('150.5');
+        $this->put($update, $menuData)->assertRedirect($index);
+        $this->assertSame($recipe->id, $menu->fresh()->inventoryRecipe->id);
+
+        $this->put(route('back-office.inventory.recipes.update', $menu), [
+            'recipe_version' => $recipe->id,
+            'lines' => [['ingredient_id' => $ingredient->id, 'quantity' => '120']],
+        ])->assertRedirect();
+        $this->putJson($update, [
+            'name' => 'ตำไทยสูตรใหม่', 'price' => '70', 'recipe_version' => $recipe->id,
+        ])->assertJsonValidationErrors('recipe_version');
+        $menu->refresh();
+        $this->assertSame('ตำไทย', $menu->name);
+        $this->assertSame(6500, $menu->price_satang);
+        $this->get($edit)->assertOk()->assertSee('value="120"', false);
+
+        $this->put($update, $menuData + ['recipe_version' => $menu->inventoryRecipe->id])->assertRedirect($index);
+        $this->assertSame([], $menu->fresh()->inventoryRecipe->lines);
+        $this->get($index)->assertOk()->assertSee('กำหนดสูตรวัตถุดิบ');
+    }
+
     public function test_preparing_qr_and_staff_orders_posts_snapshots_once_and_cancellation_does_not_restock(): void
     {
         $owner = $this->user(BackOfficeRole::Shop);
@@ -139,11 +181,13 @@ class BackOfficeInventoryTest extends TestCase
 
         $this->actingAs($owner)->post($this->stockUrl($papaya, 'receipt'), $this->stockEntry('200'))->assertRedirect();
         $this->post($this->stockUrl($fishSauce, 'receipt'), $this->stockEntry('40'))->assertRedirect();
-        $recipeUrl = route('back-office.inventory.recipes.update', $somtam);
-        $this->put($recipeUrl, ['recipe_version' => 0, 'lines' => [
-            ['ingredient_id' => $papaya->id, 'quantity' => '150.5'],
-            ['ingredient_id' => $fishSauce->id, 'quantity' => '2.125'],
-        ]])->assertRedirect();
+        $this->put(route('back-office.menu.update', $somtam), [
+            'name' => $somtam->name, 'price' => '60', 'recipe_version' => 0,
+            'lines' => [
+                ['ingredient_id' => $papaya->id, 'quantity' => '150.5'],
+                ['ingredient_id' => $fishSauce->id, 'quantity' => '2.125'],
+            ],
+        ])->assertRedirect();
         $this->put(route('back-office.inventory.recipes.update', $salad), ['recipe_version' => 0, 'lines' => [
             ['ingredient_id' => $papaya->id, 'quantity' => '12.25'],
         ]])->assertRedirect();
@@ -176,7 +220,7 @@ class BackOfficeInventoryTest extends TestCase
         $this->assertSame([1505000, 122500], array_column($movement->order_usage, 'per_serving'));
         $this->assertSame([3010000, 367500], array_column($movement->order_usage, 'used_quantity'));
 
-        $this->put($recipeUrl, ['recipe_version' => $somtam->inventoryRecipe->id, 'lines' => [
+        $this->put(route('back-office.inventory.recipes.update', $somtam), ['recipe_version' => $somtam->inventoryRecipe->id, 'lines' => [
             ['ingredient_id' => $papaya->id, 'quantity' => '25'],
         ]])->assertRedirect();
         $advance($qrOrder, 'ready')->assertOk();

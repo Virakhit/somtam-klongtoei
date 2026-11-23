@@ -11,16 +11,6 @@
     @include('back-office.menu.item-form', ['inModal' => false])
 
     @if ($menuItem->exists)
-        @can('delete', $menuItem)
-            <details class="menu-card menu-disclosure menu-archive">
-                <summary>เก็บเมนูออกจากการขาย</summary>
-                <p>เมนูจะหายจากหน้าสั่งอาหารและประวัติออเดอร์เดิมยังอยู่</p>
-                <form method="post" action="{{ route('back-office.menu.destroy', $menuItem) }}">
-                    @csrf
-                    @method('DELETE')
-                    <button class="menu-button menu-button--danger" type="submit">ยืนยันเก็บเมนู</button>
-                </form>
-            </details>
-        @endcan
+        @include('back-office.menu.archive')
     @endif
 @endsection

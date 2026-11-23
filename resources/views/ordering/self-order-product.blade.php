@@ -1,16 +1,14 @@
 @php
     $spices = $item->options->where('type', \App\Models\MenuOption::SPICE);
     $addons = $item->options->where('type', \App\Models\MenuOption::ADDON);
-    $imageUrl = $item->imageUrl();
+    $imageUrl = $item->displayImageUrl();
     $price = '฿'.number_format($item->price_satang / 100, $item->price_satang % 100 ? 2 : 0);
 @endphp
 
 <article class="so-product" data-product="{{ $item->id }}" data-price="{{ $item->price_satang }}"
     data-group="{{ $categoryIndex }}" data-options="{{ $item->options->isNotEmpty() ? 'true' : 'false' }}">
     <button class="so-product-info" type="button" data-details aria-haspopup="dialog">
-        @if ($imageUrl)
-            <img src="{{ $imageUrl }}" alt="" loading="lazy" decoding="async">
-        @endif
+        <img src="{{ $imageUrl }}" alt="" loading="lazy" decoding="async">
         <span class="so-product-caption">
             <strong data-name>{{ $item->name }}</strong>
             <span class="so-product-description">{{ $item->description }}</span>
@@ -29,9 +27,7 @@
         @endif
     </div>
     <template data-product-detail>
-        @if ($imageUrl)
-            <img class="so-detail-photo" src="{{ $imageUrl }}" alt="" decoding="async">
-        @endif
+        <img class="so-detail-photo" src="{{ $imageUrl }}" alt="" decoding="async">
         <div class="so-detail-content">
             <h2 id="so-product-title">{{ $item->name }}</h2>
             <strong class="so-price">{{ $price }}</strong>

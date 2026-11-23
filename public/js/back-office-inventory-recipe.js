@@ -1,36 +1,30 @@
-const recipeForm = document.querySelector('[data-recipe-form]');
+document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-add-ingredient], [data-remove-ingredient]');
+    const editor = button?.closest('[data-recipe-editor]');
+    if (!editor) return;
 
-if (recipeForm) {
-    const lines = recipeForm.querySelector('[data-recipe-lines]');
-    const template = recipeForm.querySelector('[data-recipe-template]');
-    const add = recipeForm.querySelector('[data-add-ingredient]');
-    let nextIndex = lines.children.length;
+    const lines = editor.querySelector('[data-recipe-lines]');
+    const add = editor.querySelector('[data-add-ingredient]');
+    const limit = Number(editor.dataset.limit);
 
-    function updateAddButton() {
-        add.disabled = lines.children.length >= 50;
-    }
-
-    add.addEventListener('click', () => {
+    if (button === add) {
+        if (lines.children.length >= limit) return;
+        const template = editor.querySelector('[data-recipe-template]');
         const content = template.content.cloneNode(true);
+        const nextIndex = Number(editor.dataset.nextIndex);
         content.querySelectorAll('[name]').forEach((field) => {
             field.name = field.name.replace('__index__', String(nextIndex));
         });
-        nextIndex++;
+        editor.dataset.nextIndex = String(nextIndex + 1);
         lines.append(content);
+        add.disabled = lines.children.length >= limit;
         lines.lastElementChild.querySelector('select').focus();
-        updateAddButton();
-    });
+        return;
+    }
 
-    lines.addEventListener('click', (event) => {
-        const remove = event.target.closest('[data-remove-ingredient]');
-        if (!remove) return;
-
-        const line = remove.closest('[data-recipe-line]');
-        const neighbor = line.nextElementSibling ?? line.previousElementSibling;
-        line.remove();
-        updateAddButton();
-        (neighbor?.querySelector('[data-remove-ingredient]') ?? add).focus();
-    });
-
-    updateAddButton();
-}
+    const line = button.closest('[data-recipe-line]');
+    const neighbor = line.nextElementSibling ?? line.previousElementSibling;
+    line.remove();
+    add.disabled = lines.children.length >= limit;
+    (neighbor?.querySelector('[data-remove-ingredient]') ?? add).focus();
+});

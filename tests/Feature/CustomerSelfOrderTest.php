@@ -22,6 +22,7 @@ class CustomerSelfOrderTest extends TestCase
         MenuItem::create(['name' => 'ตำไทย', 'category' => 'ส้มตำ', 'price_satang' => 6500]);
         MenuItem::create(['name' => 'ชาเย็น', 'price_satang' => 3500]);
         MenuItem::create(['name' => 'ขายหมดชั่วคราว', 'category' => 'เมนูที่ซ่อน', 'price_satang' => 6500, 'is_available' => false]);
+        $placeholder = asset('images/menu-item-placeholder.webp');
 
         $this->get(route('ordering.orders.create', $round->qr_token))
             ->assertOk()
@@ -30,6 +31,8 @@ class CustomerSelfOrderTest extends TestCase
             ->assertSee('อื่น ๆ')
             ->assertSee('ตำไทย')
             ->assertSee('ชาเย็น')
+            ->assertSee('src="'.$placeholder.'" alt="" loading="lazy"', false)
+            ->assertSee('class="so-detail-photo" src="'.$placeholder.'"', false)
             ->assertDontSee('ขายหมดชั่วคราว')
             ->assertDontSee('เมนูที่ซ่อน')
             ->assertSee(route('ordering.payments.show', $round->qr_token, absolute: false));

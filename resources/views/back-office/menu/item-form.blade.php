@@ -1,9 +1,13 @@
 @php
     $editing = $menuItem->exists;
-    $imageUrl = $menuItem->imageUrl();
+    $formId = $formId ?? 'menu';
+    $restoreInput = $restoreInput ?? true;
+    if (! $restoreInput) {
+        $errors = new Illuminate\Support\ViewErrorBag;
+    }
     $imageError = $errors->first('image');
-    $value = fn ($key, $default = '') => is_scalar($input = old($key, $default)) ? $input : '';
-    $optionRows = function ($field, $type) use ($menuItem, $editing) {
+    $value = fn ($key, $default = '') => is_scalar($input = $restoreInput ? old($key, $default) : $default) ? $input : '';
+    $optionRows = function ($field, $type) use ($menuItem, $editing, $restoreInput) {
         $rows = $editing ? $menuItem->options->where('type', $type)->map(fn ($option) => [
             'id' => $option->id,
             'name' => $option->name,
@@ -11,7 +15,7 @@
         ])->values()->all() : [];
 
         // Both groups are submitted together, so absent rows after an error represent an empty group.
-        $input = session()->hasOldInput() ? old($field, []) : $rows;
+        $input = $restoreInput && session()->hasOldInput() ? old($field, []) : $rows;
 
         return is_array($input) ? array_values(array_filter($input, 'is_array')) : [];
     };
@@ -24,48 +28,51 @@
         @method('PUT')
     @endif
     @if ($inModal)
-        <input type="hidden" name="_menu_modal" value="1">
+        @if ($editing)
+            <input type="hidden" name="_menu_edit" value="{{ $menuItem->id }}">
+        @else
+            <input type="hidden" name="_menu_modal" value="1">
+        @endif
     @endif
 
-    <section class="menu-card menu-fields" aria-labelledby="menu-details">
-        <h2 id="menu-details">ข้อมูลเมนู</h2>
-        <label for="menu-name">
+    <section class="menu-card menu-fields" aria-labelledby="{{ $formId }}-details">
+        <h2 id="{{ $formId }}-details">ข้อมูลเมนู</h2>
+        <label for="{{ $formId }}-name">
             ชื่อเมนู
-            <input id="menu-name" name="name" value="{{ $value('name', $menuItem->name) }}" maxlength="120" required
-                @if ($inModal && ! $showCreateModal) autofocus @endif
-                @error('name') aria-invalid="true" aria-describedby="menu-name-error" @enderror>
-            @error('name') <span class="menu-field-error" id="menu-name-error">{{ $message }}</span> @enderror
+            <input id="{{ $formId }}-name" name="name" value="{{ $value('name', $menuItem->name) }}" maxlength="120" required
+                @if ($inModal && ! $restoreInput) autofocus @endif
+                @error('name') aria-invalid="true" aria-describedby="{{ $formId }}-name-error" @enderror>
+            @error('name') <span class="menu-field-error" id="{{ $formId }}-name-error">{{ $message }}</span> @enderror
         </label>
-        <label for="menu-category">
+        <label for="{{ $formId }}-category">
             หมวดอาหาร
-            <input id="menu-category" name="category" value="{{ $value('category', $menuItem->category) }}" maxlength="60"
+            <input id="{{ $formId }}-category" name="category" value="{{ $value('category', $menuItem->category) }}" maxlength="60"
                 placeholder="เช่น ส้มตำ หรือ จิ้มจุ่ม"
-                @error('category') aria-invalid="true" aria-describedby="menu-category-error" @enderror>
-            @error('category') <span class="menu-field-error" id="menu-category-error">{{ $message }}</span> @enderror
+                @error('category') aria-invalid="true" aria-describedby="{{ $formId }}-category-error" @enderror>
+            @error('category') <span class="menu-field-error" id="{{ $formId }}-category-error">{{ $message }}</span> @enderror
         </label>
-        <label for="menu-description">
+        <label for="{{ $formId }}-description">
             รายละเอียด
-            <textarea id="menu-description" name="description" rows="3" maxlength="1000"
-                @error('description') aria-invalid="true" aria-describedby="menu-description-error" @enderror>{{ $value('description', $menuItem->description) }}</textarea>
-            @error('description') <span class="menu-field-error" id="menu-description-error">{{ $message }}</span> @enderror
+            <textarea id="{{ $formId }}-description" name="description" rows="3" maxlength="1000"
+                @error('description') aria-invalid="true" aria-describedby="{{ $formId }}-description-error" @enderror>{{ $value('description', $menuItem->description) }}</textarea>
+            @error('description') <span class="menu-field-error" id="{{ $formId }}-description-error">{{ $message }}</span> @enderror
         </label>
-        <label for="menu-price" class="menu-price-field">
+        <label for="{{ $formId }}-price" class="menu-price-field">
             ราคาขาย (บาท)
-            <input id="menu-price" name="price" inputmode="decimal" placeholder="เช่น 65.00" maxlength="8" required
+            <input id="{{ $formId }}-price" name="price" inputmode="decimal" placeholder="เช่น 65.00" maxlength="8" required
                 value="{{ $value('price', $editing ? number_format($menuItem->price_satang / 100, 2, '.', '') : '') }}"
-                @error('price') aria-invalid="true" aria-describedby="menu-price-error" @enderror>
-            @error('price') <span class="menu-field-error" id="menu-price-error">{{ $message }}</span> @enderror
+                @error('price') aria-invalid="true" aria-describedby="{{ $formId }}-price-error" @enderror>
+            @error('price') <span class="menu-field-error" id="{{ $formId }}-price-error">{{ $message }}</span> @enderror
         </label>
         <div class="menu-image-field" data-menu-image>
-            <label for="menu-image">รูปเมนู</label>
-            <img class="menu-image-preview" alt="ตัวอย่างรูปเมนู" data-menu-image-preview
-                @if ($imageUrl) src="{{ $imageUrl }}" @else hidden @endif>
-            <input id="menu-image" name="image" type="file" accept="image/jpeg,image/png,image/webp"
-                aria-describedby="{{ $imageError ? 'menu-image-hint menu-image-error' : 'menu-image-hint' }}"
+            <label for="{{ $formId }}-image">รูปเมนู</label>
+            <img class="menu-image-preview" src="{{ $menuItem->displayImageUrl() }}" alt="ตัวอย่างรูปเมนู" data-menu-image-preview>
+            <input id="{{ $formId }}-image" name="image" type="file" accept="image/jpeg,image/png,image/webp"
+                aria-describedby="{{ $formId }}-image-hint{{ $imageError ? " {$formId}-image-error" : '' }}"
                 @if ($imageError) aria-invalid="true" @endif>
-            <p class="menu-hint" id="menu-image-hint">JPG, PNG หรือ WebP ขนาดไม่เกิน 2 MB</p>
+            <p class="menu-hint" id="{{ $formId }}-image-hint">JPG, PNG หรือ WebP ขนาดไม่เกิน 2 MB</p>
             @if ($imageError)
-                <p class="menu-field-error" id="menu-image-error">{{ $imageError }}</p>
+                <p class="menu-field-error" id="{{ $formId }}-image-error">{{ $imageError }}</p>
             @endif
         </div>
     </section>
@@ -88,6 +95,20 @@
         'limit' => App\Services\MenuCatalog::MAX_SPICE_LEVELS,
         'rows' => $optionRows('spice_levels', App\Models\MenuOption::SPICE),
     ])
+
+    @isset($ingredients)
+        <section class="menu-card menu-fields inventory" aria-labelledby="{{ $formId }}-recipe">
+            <h2 id="{{ $formId }}-recipe">สูตรวัตถุดิบ</h2>
+            @if ($ingredients->isEmpty())
+                <div>
+                    <a class="inventory-button" href="{{ route('back-office.inventory.ingredients.create') }}">เพิ่มวัตถุดิบในระบบสต๊อก</a>
+                </div>
+            @else
+                <p class="menu-hint">ใส่ปริมาณต่อหนึ่งหน่วยขาย ระบบตัดสต๊อกเมื่อครัวเริ่มเตรียมออเดอร์</p>
+                @include('back-office.inventory.recipe-fields', ['recipe' => $editing ? $menuItem->inventoryRecipe : null])
+            @endif
+        </section>
+    @endisset
 
     <div class="menu-actions">
         <button class="menu-button menu-button--primary" type="submit">{{ $editing ? 'บันทึกการแก้ไข' : 'บันทึกเมนู' }}</button>

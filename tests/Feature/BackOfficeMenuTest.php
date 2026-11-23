@@ -34,6 +34,7 @@ class BackOfficeMenuTest extends TestCase
 
         $this->actingAs($employee)->get(route('back-office.employee'))->assertOk()->assertSee($index);
         $this->get($index)->assertOk()->assertSee('ตำปู')->assertSee('55.00 บาท')
+            ->assertSee('class="menu-item__image" src="'.asset('images/menu-item-placeholder.webp').'"', false)
             ->assertDontSee('id="menu-create-dialog"', false)
             ->assertDontSee(route('back-office.menu.create'))->assertDontSee(route('back-office.menu.edit', $menu));
         $this->get(route('back-office.menu.create'))->assertForbidden();
@@ -124,6 +125,42 @@ class BackOfficeMenuTest extends TestCase
             ], false);
         $this->assertMatchesRegularExpression($openDialog, $page->getContent());
         $this->assertDatabaseCount('menu_items', 0);
+    }
+
+    public function test_edit_modal_loads_saved_values_and_reopens_with_only_its_own_input_after_an_error(): void
+    {
+        $this->actingAs(User::factory()->create(['back_office_role' => BackOfficeRole::Shop]));
+        $item = MenuItem::create(['name' => 'ตำปู', 'price_satang' => 5500, 'is_available' => true]);
+        $index = route('back-office.menu.index', ['status' => 'available']);
+        $update = route('back-office.menu.update', $item);
+        $openDialog = '/<dialog id="menu-edit-dialog"[^>]*\sopen\s*>/';
+
+        $page = $this->get($index)->assertOk()->assertSee('data-menu-edit-open="'.$item->id.'"', false);
+        $this->assertDoesNotMatchRegularExpression($openDialog, $page->getContent());
+        $this->get(route('back-office.menu.edit', ['menuItem' => $item, 'modal' => 1]))
+            ->assertOk()->assertSee('value="ตำปู"', false)->assertSee('value="55.00"', false)
+            ->assertSee('class="menu-image-preview" src="'.asset('images/menu-item-placeholder.webp').'"', false)
+            ->assertDontSee('<html', false);
+
+        $input = $this->menuInput(['_menu_edit' => (string) $item->id, 'price' => '0']);
+        $response = $this->from($index)->put($update, $input)->assertRedirect($index)->assertSessionHasErrors('price');
+
+        $cookie = config('session.cookie');
+        $page = $this->withCookie($cookie, $response->getCookie($cookie)->getValue())->get($index)
+            ->assertOk()
+            ->assertSee('id="menu-name" name="name" value=""', false)
+            ->assertSeeInOrder([
+                'id="menu-edit-dialog"',
+                'ราคาขายต้องมากกว่า 0 บาท',
+                'id="menu-edit-name" name="name" value="ตำไทย"',
+                'value="เพิ่มถั่ว"',
+                'value="เผ็ดน้อย"',
+            ], false);
+        $this->assertMatchesRegularExpression($openDialog, $page->getContent());
+        $this->assertSame(5500, $item->refresh()->price_satang);
+
+        $this->from($index)->put($update, array_replace($input, ['price' => '75.50']))->assertRedirect($index);
+        $this->assertSame(7550, $item->refresh()->price_satang);
     }
 
     public function test_menu_image_is_displayed_and_only_replaced_when_an_upload_is_saved(): void

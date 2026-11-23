@@ -4,21 +4,31 @@ namespace App\Http\Controllers\BackOffice;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveMenuItemRequest;
+use App\Models\Ingredient;
 use App\Models\MenuItem;
+use App\Services\InventoryService;
+use App\Support\InventoryRecipeInput;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class MenuItemController extends Controller
 {
+    public function __construct(private readonly InventoryService $inventory) {}
+
     public function index(Request $request): View
     {
         $status = $request->query('status', 'all');
-        $items = MenuItem::query()->with('options')->orderBy('name')->orderBy('id');
+        $ingredients = $this->recipeIngredients();
+        $items = MenuItem::query()->with('options')
+            ->when($ingredients !== null, fn ($query) => $query->with('inventoryRecipe'))
+            ->orderBy('name')->orderBy('id');
 
         match ($status) {
             'available' => $items->available(),
@@ -27,15 +37,29 @@ class MenuItemController extends Controller
             default => null,
         };
 
+        $editMenuItem = null;
+        $editId = filter_var($request->old('_menu_edit'), FILTER_VALIDATE_INT);
+        if ($request->session()->has('errors') && $editId) {
+            $item = MenuItem::query()->with('options')->find($editId);
+            if ($item && $request->user()->can('update', $item)) {
+                $editMenuItem = $item->load('inventoryRecipe');
+            }
+        }
+
         return view('back-office.menu.index', [
             'items' => $items->paginate(20)->withQueryString(),
             'status' => $status,
+            'editMenuItem' => $editMenuItem,
+            'ingredients' => $ingredients,
         ]);
     }
 
     public function create(): View
     {
-        return view('back-office.menu.form', ['menuItem' => new MenuItem]);
+        return view('back-office.menu.form', [
+            'menuItem' => new MenuItem,
+            'ingredients' => $this->recipeIngredients(),
+        ]);
     }
 
     public function store(SaveMenuItemRequest $request): RedirectResponse
@@ -45,16 +69,31 @@ class MenuItemController extends Controller
         return to_route('back-office.menu.index')->with('menu_status', 'เพิ่มเมนูแล้ว');
     }
 
-    public function edit(MenuItem $menuItem): View
+    public function edit(Request $request, MenuItem $menuItem): View
     {
-        return view('back-office.menu.form', ['menuItem' => $menuItem->load('options')]);
+        $menuItem->load('options', 'inventoryRecipe');
+        $ingredients = $this->recipeIngredients();
+
+        if ($request->boolean('modal')) {
+            return view('back-office.menu.edit-dialog-content', [
+                'menuItem' => $menuItem,
+                'ingredients' => $ingredients,
+                'restoreInput' => false,
+            ]);
+        }
+
+        return view('back-office.menu.form', compact('menuItem', 'ingredients'));
     }
 
     public function update(SaveMenuItemRequest $request, MenuItem $menuItem): RedirectResponse
     {
         $this->saveItem($request, $menuItem);
 
-        return to_route('back-office.menu.index')->with('menu_status', 'บันทึกเมนูแล้ว');
+        $redirect = $request->input('_menu_edit') === (string) $menuItem->getKey()
+            ? back(fallback: route('back-office.menu.index'))
+            : to_route('back-office.menu.index');
+
+        return $redirect->with('menu_status', 'บันทึกเมนูแล้ว');
     }
 
     public function availability(Request $request, MenuItem $menuItem): RedirectResponse
@@ -101,6 +140,12 @@ class MenuItemController extends Controller
                 $item->save();
                 $this->saveOptions($item, $request->optionAttributes());
 
+                $recipeVersion = $request->validated('recipe_version');
+                if ($recipeVersion !== null) {
+                    $lines = InventoryRecipeInput::normalizeLines($request->validated('lines', []));
+                    $this->inventory->saveRecipe($item, $lines, (int) $recipeVersion, $request->user());
+                }
+
                 return $previousImagePath;
             }, 3);
         } catch (Throwable $exception) {
@@ -114,6 +159,13 @@ class MenuItemController extends Controller
         if ($imagePath !== null && $previousImagePath !== null) {
             Storage::disk('local')->delete($previousImagePath);
         }
+    }
+
+    private function recipeIngredients(): ?Collection
+    {
+        return Gate::allows('manage', Ingredient::class)
+            ? Ingredient::query()->orderBy('name')->get(['id', 'name', 'base_unit'])
+            : null;
     }
 
     private function lockItem(MenuItem $menuItem): MenuItem

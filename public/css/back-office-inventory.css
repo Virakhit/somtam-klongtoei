@@ -120,7 +120,7 @@
 }
 
 .inventory-notice--error { border-color: #edc6c6; color: #8d2428; background: #fff3f3; }
-.inventory-form, .inventory-recipe-lines { display: grid; gap: 14px; }
+.inventory-form, .inventory-recipe-editor, .inventory-recipe-lines { display: grid; gap: 14px; }
 .inventory-form, .inventory-history-controls { margin-top: 14px; }
 .inventory-history-controls { align-items: end; }
 .inventory-field {
