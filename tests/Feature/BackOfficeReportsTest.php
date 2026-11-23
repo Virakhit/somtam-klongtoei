@@ -149,6 +149,7 @@ class BackOfficeReportsTest extends TestCase
         $table = Table::create(['name' => 'โต๊ะ 2']);
         $session = app(TableSessionService::class)->open($table);
         $menu = MenuItem::create(['name' => 'จิ้มจุ่ม', 'price_satang' => 61275, 'is_available' => true]);
+        $menuRowLabel = '<th scope="row">'.e($menu->name).'</th>';
 
         $this->postJson(route('ordering.orders.store', $session->qr_token), [
             'request_id' => (string) Str::uuid(),
@@ -157,7 +158,7 @@ class BackOfficeReportsTest extends TestCase
 
         $this->travelTo(CarbonImmutable::parse('2026-11-22 17:00:00', 'UTC'));
         $this->actingAs(User::factory()->create(['back_office_role' => BackOfficeRole::Shop]));
-        $this->get(route('back-office.reports.index'))->assertOk()->assertDontSee($menu->name);
+        $this->get(route('back-office.reports.index'))->assertOk()->assertDontSee($menuRowLabel, false);
 
         $quote = app(CheckoutService::class)->quote($session);
         $this->post(route('back-office.payments.confirm', $session), [
@@ -167,11 +168,11 @@ class BackOfficeReportsTest extends TestCase
 
         $this->get(route('back-office.reports.index'))->assertOk()
             ->assertSee('1,225.50')
-            ->assertSee($menu->name);
+            ->assertSee($menuRowLabel, false);
         $this->get(route('back-office.reports.index', ['from' => '2026-11-22', 'to' => '2026-11-22']))
             ->assertOk()
             ->assertSee('ไม่มีรอบที่ยืนยันชำระในช่วงวันที่เลือก')
-            ->assertDontSee($menu->name);
+            ->assertDontSee($menuRowLabel, false);
     }
 
     public function test_missing_source_tables_are_distinguished_from_an_empty_report(): void

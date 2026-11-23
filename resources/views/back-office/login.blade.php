@@ -24,8 +24,8 @@
     <main class="sign-in" aria-labelledby="sign-in-title" data-enter data-depth="4">
         <header class="sign-in__heading">
             <div class="sign-in__brand">
-                <img src="{{ asset('images/somtam-qr-mark.svg') }}" alt="" width="160" height="135">
-                <span class="sign-in__wordmark">ส้มตำ <span>QR</span></span>
+                <img src="{{ asset('images/somtam-jim-jum-mark.webp') }}" alt="" width="96" height="96">
+                <span class="sign-in__wordmark">{{ config('app.name') }}</span>
                 <svg class="sign-in__flourish" viewBox="0 0 148 26" aria-hidden="true">
                     <path fill="currentColor" d="M2 22C36 2 99-5 145 8 95 1 43 12 3 25c-2 1-4-1-1-3Z" />
                 </svg>

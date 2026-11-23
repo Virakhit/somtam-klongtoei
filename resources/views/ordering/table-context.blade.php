@@ -4,7 +4,8 @@
     </x-slot:head>
 
     <main class="table-order-context">
-        <img src="{{ asset('images/somtam-qr-mark.svg') }}" alt="" width="54" height="46">
+        <img src="{{ asset('images/somtam-jim-jum-mark.webp') }}" alt="" width="54" height="54">
+        <strong>{{ config('app.name') }}</strong>
         @if ($tableSession)
             <h1>{{ $tableSession->table->name }}</h1>
             <p>หน้าสั่งอาหารยังไม่พร้อมใช้งาน กรุณาสั่งกับพนักงาน</p>

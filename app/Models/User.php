@@ -28,6 +28,7 @@ class User extends Authenticatable
             'back_office_role' => BackOfficeRole::class,
             'back_office_suspended_at' => 'datetime',
             'email_verified_at' => 'datetime',
+            'must_change_password' => 'boolean',
             'password' => 'hashed',
         ];
     }

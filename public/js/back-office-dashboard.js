@@ -3,25 +3,38 @@ const navigation = document.getElementById('workspace-navigation');
 
 if (menuToggle && navigation) {
     const sidebar = menuToggle.closest('[data-sidebar]');
+    const mobileMenu = window.matchMedia('(max-width: 760px)');
 
-    function setMenu(open) {
+    function setMenu(open, restoreFocus = false) {
         sidebar.classList.toggle('is-open', open);
         menuToggle.setAttribute('aria-expanded', String(open));
+
+        if (open) {
+            (navigation.querySelector('[aria-current="page"]') ?? navigation.querySelector('a'))?.focus();
+        } else if (restoreFocus) {
+            menuToggle.focus();
+        }
     }
 
     menuToggle.hidden = false;
     menuToggle.addEventListener('click', () => setMenu(menuToggle.getAttribute('aria-expanded') === 'false'));
     navigation.addEventListener('click', (event) => {
-        if (event.target.closest('a') && window.matchMedia('(max-width: 760px)').matches) {
-            setMenu(false);
+        if (event.target.closest('a') && mobileMenu.matches) {
+            setMenu(false, true);
         }
     });
     sidebar.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
-            setMenu(false);
-            menuToggle.focus();
+            setMenu(false, true);
         }
     });
+    sidebar.addEventListener('focusout', (event) => {
+        if (!sidebar.contains(event.relatedTarget)) setMenu(false);
+    });
+    document.addEventListener('click', (event) => {
+        if (!sidebar.contains(event.target)) setMenu(false);
+    });
+    mobileMenu.addEventListener('change', () => setMenu(false));
 }
 
 const disclosures = document.querySelectorAll('.workspace-disclosure');

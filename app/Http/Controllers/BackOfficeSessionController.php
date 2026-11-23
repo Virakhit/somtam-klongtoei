@@ -6,6 +6,7 @@ use App\Enums\BackOfficeRole;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -83,6 +84,12 @@ class BackOfficeSessionController extends Controller
         RateLimiter::clear($key);
         $request->session()->regenerate();
         $request->session()->forget('url.intended');
+
+        if ($request->user()->must_change_password) {
+            Cookie::unqueue(Auth::guard('web')->getRecallerName());
+
+            return redirect()->route('back-office.password.change');
+        }
 
         return $this->dashboard($request);
     }

@@ -140,7 +140,7 @@
                 <li>
                     <span class="workspace-popular__image" aria-hidden="true">
                         @if ($dish === 'ส้มตำไทย')
-                            <img src="{{ asset('images/som-tam.webp') }}" alt="" width="48" height="36" loading="lazy">
+                            <img src="{{ asset('images/som-tam-thai.webp') }}" alt="" width="48" height="36" loading="lazy">
                         @else
                             <x-back-office-icon name="cutlery" />
                         @endif

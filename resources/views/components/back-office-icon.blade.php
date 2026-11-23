@@ -2,9 +2,6 @@
 
 <svg {{ $attributes }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     @switch($name)
-        @case('mortar')
-            <path d="M8 18h8l1 2H7l1-2ZM3 10h18l-1.8 4.8a4.8 4.8 0 0 1-4.5 3.2H9.3a4.8 4.8 0 0 1-4.5-3.2L3 10ZM13 10l4.6-6.7a1.7 1.7 0 1 1 2.8 2L17 10"/>
-            @break
         @case('shop')
             <path d="M3 10 5 4h14l2 6M3 10v1a2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0v-1H3ZM5 13v7h14v-7m-9 7v-4h4v4"/>
             @break

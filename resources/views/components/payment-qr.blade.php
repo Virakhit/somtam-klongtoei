@@ -6,7 +6,7 @@
     <p>ยอดสุทธิ 0.00 บาท ไม่ต้องโอนเงิน</p>
 @elseif ($qrUrl)
     <figure class="payment-qr">
-        <img src="{{ $qrUrl }}" width="224" height="224" alt="QR รับเงินของร้านส้มตำคลองเตย" referrerpolicy="no-referrer">
+        <img src="{{ $qrUrl }}" width="224" height="224" alt="QR รับเงินของ{{ config('app.name') }}" referrerpolicy="no-referrer">
         <figcaption>สแกน แล้วกรอกยอด {{ $quote::baht($quote->netSatang()) }} บาทในแอปธนาคาร</figcaption>
     </figure>
 @else

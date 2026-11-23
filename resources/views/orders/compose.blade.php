@@ -10,7 +10,10 @@
                 @if ($returnUrl)
                     <a class="orders-back" href="{{ $returnUrl }}">กลับหน้าออเดอร์</a>
                 @else
-                    <img class="orders-brand" src="{{ asset('images/somtam-qr-mark.svg') }}" alt="ส้มตำคลองเตย" width="54" height="48">
+                    <div class="orders-brand">
+                        <img src="{{ asset('images/somtam-jim-jum-mark.webp') }}" alt="" width="44" height="44">
+                        <strong>{{ config('app.name') }}</strong>
+                    </div>
                 @endif
                 <h1>{{ $title }}</h1>
                 <p class="orders-muted">{{ $tableSession->table->name }} · รอบ #{{ $tableSession->id }}</p>

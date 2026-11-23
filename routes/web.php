@@ -1,8 +1,10 @@
 <?php
 
 use App\Enums\BackOfficeRole;
+use App\Http\Controllers\BackOffice\InitialPasswordController;
 use App\Http\Controllers\BackOfficeDashboardController;
 use App\Http\Controllers\BackOfficeSessionController;
+use App\Http\Middleware\RequireBackOfficePasswordChange;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -13,7 +15,15 @@ Route::middleware('guest')->group(function () {
     Route::post('/employee/login', [BackOfficeSessionController::class, 'storeEmployee'])->name('employee.login.store');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'auth.session'])->group(function () {
+    Route::get('/back-office/change-password', [InitialPasswordController::class, 'edit'])
+        ->name('back-office.password.change');
+    Route::put('/back-office/change-password', [InitialPasswordController::class, 'update'])
+        ->name('back-office.password.update');
+    Route::post('/logout', [BackOfficeSessionController::class, 'destroy'])->name('logout');
+});
+
+Route::middleware(['auth', 'auth.session', RequireBackOfficePasswordChange::class])->group(function () {
     Route::get('/back-office', [BackOfficeSessionController::class, 'dashboard'])->name('dashboard');
 
     Route::get('/back-office/shop', [BackOfficeDashboardController::class, 'shop'])
@@ -25,13 +35,11 @@ Route::middleware('auth')->group(function () {
     Route::view('/back-office/employee', 'back-office.dashboard', ['role' => BackOfficeRole::Employee])
         ->middleware('can:access-employee')->name('back-office.employee');
 
-    Route::post('/logout', [BackOfficeSessionController::class, 'destroy'])->name('logout');
-});
-
-Route::middleware('auth')->prefix('back-office')->name('back-office.')->group(function () {
-    foreach (glob(__DIR__.'/back-office/*.php') as $module) {
-        require $module;
-    }
+    Route::prefix('back-office')->name('back-office.')->group(function () {
+        foreach (glob(__DIR__.'/back-office/*.php') as $module) {
+            require $module;
+        }
+    });
 });
 
 foreach (glob(__DIR__.'/ordering/*.php') as $module) {

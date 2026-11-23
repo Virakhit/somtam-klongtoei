@@ -10,7 +10,9 @@ use Illuminate\Validation\Rule;
 
 class CreateBackOfficeUser extends Command
 {
-    protected $signature = 'back-office:create-user {role : shop, admin, or employee}';
+    protected $signature = 'back-office:create-user
+                            {role : shop, admin, or employee}
+                            {--temporary-password : Require a password change on first sign-in}';
 
     protected $description = 'Create a shop, admin, or employee account for the back office';
 
@@ -40,10 +42,13 @@ class CreateBackOfficeUser extends Command
             return self::FAILURE;
         }
 
-        $password = $this->secret('Password (at least 12 characters, up to 72 bytes)', false);
+        $temporary = $this->option('temporary-password');
+        $minimumLength = $temporary ? 8 : 12;
+        $label = $temporary ? 'Temporary password' : 'Password';
+        $password = $this->secret("{$label} (at least {$minimumLength} characters, up to 72 bytes)", false);
 
-        if (! is_string($password) || mb_strlen($password) < 12 || strlen($password) > 72 || str_contains($password, "\0")) {
-            $this->error('Enter a password with at least 12 characters and at most 72 bytes.');
+        if (! is_string($password) || mb_strlen($password) < $minimumLength || strlen($password) > 72 || str_contains($password, "\0")) {
+            $this->error("Enter a password with at least {$minimumLength} characters and at most 72 bytes.");
 
             return self::FAILURE;
         }
@@ -56,6 +61,7 @@ class CreateBackOfficeUser extends Command
 
         $user = new User($profile->validated() + ['password' => $password]);
         $user->back_office_role = $role;
+        $user->must_change_password = $temporary;
         $user->save();
 
         $this->info('Back-office account created.');
