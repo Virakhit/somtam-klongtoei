@@ -50,10 +50,17 @@
                         @foreach ($items as $item)
                             <tr role="row">
                                 <th scope="row">
-                                    <strong class="menu-item__name">{{ $item->name }}</strong>
-                                    @if ($item->description !== null)
-                                        <p class="menu-item__description">{{ $item->description }}</p>
-                                    @endif
+                                    <div class="menu-item__summary">
+                                        @if ($imageUrl = $item->imageUrl())
+                                            <img class="menu-item__image" src="{{ $imageUrl }}" alt="" width="56" height="56" loading="lazy">
+                                        @endif
+                                        <div>
+                                            <strong class="menu-item__name">{{ $item->name }}</strong>
+                                            @if ($item->description !== null)
+                                                <p class="menu-item__description">{{ $item->description }}</p>
+                                            @endif
+                                        </div>
+                                    </div>
                                     @if ($item->options->isNotEmpty())
                                         <details class="menu-disclosure">
                                             <summary>ตัวเลือกและระดับความเผ็ด</summary>

@@ -10,6 +10,8 @@ use App\Models\Table;
 use App\Models\User;
 use App\Services\TableSessionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -121,6 +123,78 @@ class BackOfficeMenuTest extends TestCase
                 'value="เผ็ดน้อย"',
             ], false);
         $this->assertMatchesRegularExpression($openDialog, $page->getContent());
+        $this->assertDatabaseCount('menu_items', 0);
+    }
+
+    public function test_menu_image_is_displayed_and_only_replaced_when_an_upload_is_saved(): void
+    {
+        $disk = Storage::fake('local');
+        $this->actingAs(User::factory()->create(['back_office_role' => BackOfficeRole::Shop]));
+        $index = route('back-office.menu.index');
+        $store = route('back-office.menu.store');
+        $firstPhoto = public_path('images/som-tam-thai.webp');
+        $secondPhoto = public_path('images/somtam-jim-jum-mark.webp');
+
+        $this->from($index)->post($store, $this->menuInput([
+            'image' => new UploadedFile($firstPhoto, 'dish.webp', test: true),
+        ]))->assertRedirect($index);
+
+        $item = MenuItem::query()->sole();
+        $originalPath = $item->image_path;
+        $originalUrl = $item->imageUrl();
+        $disk->assertExists($originalPath);
+
+        $this->get($index)->assertOk()->assertSee('src="'.$originalUrl.'"', false);
+        $this->get(route('back-office.menu.edit', $item))->assertOk()->assertSee('src="'.$originalUrl.'"', false);
+        $session = app(TableSessionService::class)->open(Table::create(['name' => 'โต๊ะรูปเมนู']));
+        $this->get(route('back-office.orders.create', $session))->assertOk()->assertSee('src="'.$originalUrl.'"', false);
+        $this->get(route('ordering.orders.create', $session->qr_token))->assertOk()->assertSee('src="'.$originalUrl.'"', false);
+
+        $update = route('back-office.menu.update', $item);
+        $this->put($update, $this->menuInput())->assertRedirect($index);
+        $this->assertSame($originalPath, $item->refresh()->image_path);
+
+        $this->put($update, $this->menuInput([
+            'addons' => [['id' => 9999, 'name' => 'เพิ่มถั่ว', 'price' => '7']],
+            'image' => new UploadedFile($secondPhoto, 'new.webp', test: true),
+        ]))->assertSessionHasErrors('addons.0.id');
+        $this->assertSame($originalPath, $item->refresh()->image_path);
+        $this->assertSame([$originalPath], $disk->allFiles('menu-images'));
+
+        $this->put($update, $this->menuInput([
+            'image' => new UploadedFile($secondPhoto, 'new.webp', test: true),
+        ]))->assertRedirect($index);
+        $this->assertSame([$item->refresh()->image_path], $disk->allFiles('menu-images'));
+        $this->assertNotSame($originalUrl, $item->imageUrl());
+        $disk->assertMissing($originalPath);
+
+        $this->app['auth']->forgetGuards();
+        $this->get($originalUrl)->assertNotFound();
+        $response = $this->get($item->imageUrl())->assertOk()
+            ->assertHeader('Content-Type', 'image/webp')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeaderMissing('Set-Cookie');
+        $this->assertSame(file_get_contents($secondPhoto), $response->streamedContent());
+    }
+
+    public function test_menu_image_upload_rejects_invalid_formats_and_oversized_files(): void
+    {
+        $disk = Storage::fake('local');
+        $this->actingAs(User::factory()->create(['back_office_role' => BackOfficeRole::Shop]));
+        $index = route('back-office.menu.index');
+        $store = route('back-office.menu.store');
+
+        foreach ([
+            new UploadedFile(base_path('composer.json'), 'dish.png', 'image/png', test: true),
+            UploadedFile::fake()->create('oversized.webp', 2049, 'image/webp'),
+        ] as $file) {
+            $this->from($index)->post($store, $this->menuInput([
+                '_menu_modal' => '1',
+                'image' => $file,
+            ]))->assertRedirect($index)->assertSessionHasErrors('image');
+        }
+
+        $this->assertSame([], $disk->allFiles('menu-images'));
         $this->assertDatabaseCount('menu_items', 0);
     }
 

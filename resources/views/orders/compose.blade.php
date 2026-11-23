@@ -40,6 +40,9 @@
                         $addons = $item->options->where('type', \App\Models\MenuOption::ADDON);
                     @endphp
                     <form class="orders-panel orders-menu-item" data-menu-item="{{ $item->id }}" data-base-price="{{ $item->price_satang }}">
+                        @if ($imageUrl = $item->imageUrl())
+                            <img class="orders-menu-image" src="{{ $imageUrl }}" alt="" loading="lazy" decoding="async">
+                        @endif
                         <header class="orders-split">
                             <h3 data-menu-name>{{ $item->name }}</h3>
                             <strong class="orders-price">฿{{ number_format($item->price_satang / 100, 2) }}</strong>

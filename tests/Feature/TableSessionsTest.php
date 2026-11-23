@@ -86,8 +86,19 @@ class TableSessionsTest extends TestCase
         $this->get($qr)->assertOk()
             ->assertHeader('Referrer-Policy', 'no-referrer')
             ->assertHeader('Cache-Control', 'no-store, private')
-            ->assertSee('data-table-qr', false)
+            ->assertSee('data-table-qr-dialog open', false)
+            ->assertSeeInOrder(['หน้ากว้างกระดาษ', '58 มม.', '80 มม.'])
+            ->assertSee('data-table-qr-print', false)
+            ->assertSee('พิมพ์ใบ QR')
+            ->assertSee($table->name)
             ->assertSee(route('ordering.tables.resolve', ['token' => $session->qr_token]));
+
+        $filters = ['q' => $table->name, 'status' => 'available'];
+        $filteredQr = route('back-office.tables.sessions.qr', ['tableSession' => $session, ...$filters]);
+        $this->post(route('back-office.tables.sessions.store', ['table' => $table, ...$filters]))
+            ->assertRedirect($filteredQr);
+        $this->get($filteredQr)->assertOk()
+            ->assertSee('href="'.e(route('back-office.tables.index', $filters)).'" data-table-qr-close', false);
     }
 
     public function test_database_rejects_a_second_open_session_for_the_same_table(): void
@@ -134,7 +145,8 @@ class TableSessionsTest extends TestCase
         $this->get($qr)->assertNotFound()->assertDontSee($table->name);
 
         $this->actingAs(User::factory()->create(['back_office_role' => BackOfficeRole::Employee]));
-        $this->get(route('back-office.tables.sessions.qr', $first))->assertGone()->assertDontSee($qr);
+        $this->get(route('back-office.tables.sessions.qr', $first))->assertGone()
+            ->assertDontSee($qr)->assertDontSee('data-table-qr-print', false);
         $this->get(route('back-office.tables.history', $table))->assertOk()
             ->assertSee('ปิดแล้ว')->assertSee('เปิดรอบอยู่')->assertDontSee($first->qr_token);
         $this->assertDatabaseCount('table_sessions', 2);

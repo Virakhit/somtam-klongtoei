@@ -4,7 +4,17 @@
         @if ($canAddTables)
             <script src="{{ asset('js/back-office-tables.js') }}" defer></script>
         @endif
+        @if ($qrSession)
+            <script src="{{ asset('js/table-qr-vendor/qrcode-generator-2.0.4.js') }}" defer></script>
+            <script src="{{ asset('js/back-office-table-qr.js') }}" defer></script>
+        @endif
     </x-slot:head>
+
+    @if ($qrSession)
+        <x-slot:dialog>
+            @include('back-office.tables.qr-dialog', ['tableSession' => $qrSession])
+        </x-slot:dialog>
+    @endif
 
     <div class="workspace-heading">
         <div>
@@ -15,7 +25,7 @@
 
     <div class="table-management-heading">
         <h2>{{ config('app.name') }}</h2>
-        <a class="table-module-button" href="{{ request()->fullUrlWithoutQuery('add') }}">รีเฟรชรายการ</a>
+        <a class="table-module-button" href="{{ route('back-office.tables.index', $listQuery) }}">รีเฟรชรายการ</a>
     </div>
 
     @if (session('status'))
@@ -40,7 +50,7 @@
                 @endif
             </form>
             @if ($canAddTables)
-                <a class="table-module-button table-module-button--primary" href="{{ request()->fullUrlWithQuery(['add' => '1']) }}"
+                <a class="table-module-button table-module-button--primary" href="{{ route('back-office.tables.index', $listQuery + ['add' => '1']) }}"
                     aria-haspopup="dialog" data-add-table-open>เพิ่มโต๊ะ</a>
             @endif
         </header>
@@ -71,10 +81,10 @@
                         @endif
                         <div class="table-management-actions">
                             @if ($activeSession)
-                                <a class="table-module-button" href="{{ route('back-office.tables.sessions.qr', $activeSession) }}"
+                                <a class="table-module-button" href="{{ route('back-office.tables.sessions.qr', ['tableSession' => $activeSession, ...$listQuery]) }}"
                                     aria-label="แสดง QR สำหรับ {{ $table->name }}">แสดง QR</a>
                             @else
-                                <form method="post" action="{{ route('back-office.tables.sessions.store', $table) }}">
+                                <form method="post" action="{{ route('back-office.tables.sessions.store', ['table' => $table, ...$listQuery]) }}">
                                     @csrf
                                     <button type="submit" class="table-module-button" aria-label="เปิดรอบโต๊ะ {{ $table->name }}">เปิดรอบโต๊ะ</button>
                                 </form>
@@ -92,12 +102,12 @@
 
     @if ($canAddTables)
         <dialog class="table-management-drawer" aria-labelledby="add-table-heading" data-add-table-drawer
-            @if ($errors->has('name') || request()->query('add') === '1') open @endif>
+            @if (! $qrSession && ($errors->has('name') || request()->query('add') === '1')) open @endif>
             <form method="post" action="{{ route('back-office.tables.store') }}">
                 @csrf
                 <header>
                     <h2 id="add-table-heading">เพิ่มโต๊ะ</h2>
-                    <a class="table-module-link" href="{{ request()->fullUrlWithoutQuery('add') }}" data-add-table-close>ปิด</a>
+                    <a class="table-module-link" href="{{ route('back-office.tables.index', $listQuery) }}" data-add-table-close>ปิด</a>
                 </header>
                 <div class="table-management-drawer__body">
                     <label for="table-name">ชื่อโต๊ะ</label>
@@ -108,7 +118,7 @@
                     @enderror
                 </div>
                 <footer>
-                    <a class="table-module-button" href="{{ request()->fullUrlWithoutQuery('add') }}" data-add-table-close>ยกเลิก</a>
+                    <a class="table-module-button" href="{{ route('back-office.tables.index', $listQuery) }}" data-add-table-close>ยกเลิก</a>
                     <button type="submit" class="table-module-button table-module-button--primary">บันทึกโต๊ะ</button>
                 </footer>
             </form>

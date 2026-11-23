@@ -16,6 +16,7 @@ class OrderService
     public function __construct(
         private readonly MenuCatalog $catalog,
         private readonly TableSessionService $tableSessions,
+        private readonly InventoryService $inventory,
     ) {}
 
     /** @return array{order: Order, replayed: bool} */
@@ -35,19 +36,25 @@ class OrderService
         return $this->place($session->id, OrderSource::Qr, null, $input);
     }
 
-    public function advance(Order $order, OrderStatus $target): void
+    public function advance(Order $order, OrderStatus $target, ?User $actor = null): bool
     {
-        DB::transaction(function () use ($order, $target): void {
+        return DB::transaction(function () use ($order, $target, $actor): bool {
             $this->lockOpenSession($order->table_session_id);
             $current = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if ($current->status === $target) {
-                return;
+                return false;
             }
 
             abort_if($current->status->next() !== $target, 409, 'สถานะออเดอร์เปลี่ยนแล้ว กรุณาโหลดรายการอีกครั้ง');
             $current->status = $target;
             $current->save();
+
+            if ($target === OrderStatus::Preparing) {
+                $this->inventory->deductForPreparation($current, $actor);
+            }
+
+            return true;
         }, 5);
     }
 

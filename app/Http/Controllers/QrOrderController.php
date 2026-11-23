@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Order;
 use App\Services\MenuCatalog;
 use App\Services\OrderService;
 use App\Services\TableSessionService;
@@ -10,21 +11,40 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class QrOrderController extends Controller
 {
-    public function create(string $token, TableSessionService $sessions, MenuCatalog $catalog): View
+    public function create(string $token, TableSessionService $sessions, MenuCatalog $catalog): Response
     {
         $session = $sessions->resolveToken($token);
-        abort_if($session === null, 404, 'QR นี้ใช้ไม่ได้หรือรอบโต๊ะปิดแล้ว');
+        if ($session === null) {
+            return response()->view('ordering.table-context', ['tableSession' => null], 404);
+        }
 
-        return view('orders.compose', [
-            'title' => 'สั่งอาหาร',
+        $menu = $catalog->available()->orderBy('name')->orderBy('id')->get();
+
+        return response()->view('ordering.self-order', [
             'tableSession' => $session,
-            'menu' => $catalog->available()->orderBy('name')->orderBy('id')->get(),
+            'menu' => $menu,
+            'categories' => $menu->groupBy(fn ($item) => $item->category ?? '')
+                ->sortKeysUsing(fn ($a, $b) => ((string) $a === '') <=> ((string) $b === '') ?: strnatcasecmp((string) $a, (string) $b)),
             'requestId' => (string) Str::uuid(),
-            'submitUrl' => route('ordering.orders.store', ['token' => $token]),
-            'returnUrl' => null,
+            'submitUrl' => route('ordering.orders.store', ['token' => $token], absolute: false),
+            'ordersUrl' => route('ordering.orders.index', ['token' => $token], absolute: false),
+            'paymentUrl' => route('ordering.payments.show', ['token' => $token], absolute: false),
+        ]);
+    }
+
+    public function index(string $token, TableSessionService $sessions): Response|View
+    {
+        $session = $sessions->resolveToken($token);
+        if ($session === null) {
+            return response('', 404);
+        }
+
+        return view('ordering.self-order-history', [
+            'orders' => Order::query()->whereBelongsTo($session)->with('items')->latest('id')->limit(31)->get(),
         ]);
     }
 

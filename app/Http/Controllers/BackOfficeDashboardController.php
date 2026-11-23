@@ -48,7 +48,7 @@ class BackOfficeDashboardController extends Controller
             $activity[$day->toDateString()] = ['label' => $day->locale('th')->translatedFormat('j M'), 'value' => 0];
         }
 
-        $createdRecently = $accounts->whereBetween('created_at', [$firstDay->utc(), $today->endOfDay()->utc()]);
+        $createdRecently = $accounts->createdInLastSevenDays($today);
         foreach ($createdRecently->select('created_at')->cursor() as $account) {
             $day = $account->created_at->tz('Asia/Bangkok')->toDateString();
             $activity[$day]['value']++;

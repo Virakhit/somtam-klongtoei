@@ -104,6 +104,13 @@
 .orders-shop-info a { color: var(--green-dark); }
 .orders-back { color: var(--green); display: inline-block; margin-bottom: 6px; }
 .orders-menu-item, .orders-field { display: grid; gap: 7px; }
+.orders-menu-image {
+    display: block;
+    width: 100%;
+    height: clamp(8rem, 32vw, 13rem);
+    border-radius: 10px;
+    object-fit: cover;
+}
 .orders-menu-item .orders-add { justify-self: start; margin-top: 4px; }
 .orders-field :is(select, input), .orders-addons {
     min-width: 0;

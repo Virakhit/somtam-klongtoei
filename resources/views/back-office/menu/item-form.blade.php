@@ -1,5 +1,7 @@
 @php
     $editing = $menuItem->exists;
+    $imageUrl = $menuItem->imageUrl();
+    $imageError = $errors->first('image');
     $value = fn ($key, $default = '') => is_scalar($input = old($key, $default)) ? $input : '';
     $optionRows = function ($field, $type) use ($menuItem, $editing) {
         $rows = $editing ? $menuItem->options->where('type', $type)->map(fn ($option) => [
@@ -15,7 +17,8 @@
     };
 @endphp
 
-<form class="menu-form" method="post" action="{{ $editing ? route('back-office.menu.update', $menuItem) : route('back-office.menu.store') }}">
+<form class="menu-form" method="post" enctype="multipart/form-data"
+    action="{{ $editing ? route('back-office.menu.update', $menuItem) : route('back-office.menu.store') }}">
     @csrf
     @if ($editing)
         @method('PUT')
@@ -33,6 +36,13 @@
                 @error('name') aria-invalid="true" aria-describedby="menu-name-error" @enderror>
             @error('name') <span class="menu-field-error" id="menu-name-error">{{ $message }}</span> @enderror
         </label>
+        <label for="menu-category">
+            หมวดอาหาร
+            <input id="menu-category" name="category" value="{{ $value('category', $menuItem->category) }}" maxlength="60"
+                placeholder="เช่น ส้มตำ หรือ จิ้มจุ่ม"
+                @error('category') aria-invalid="true" aria-describedby="menu-category-error" @enderror>
+            @error('category') <span class="menu-field-error" id="menu-category-error">{{ $message }}</span> @enderror
+        </label>
         <label for="menu-description">
             รายละเอียด
             <textarea id="menu-description" name="description" rows="3" maxlength="1000"
@@ -46,6 +56,18 @@
                 @error('price') aria-invalid="true" aria-describedby="menu-price-error" @enderror>
             @error('price') <span class="menu-field-error" id="menu-price-error">{{ $message }}</span> @enderror
         </label>
+        <div class="menu-image-field" data-menu-image>
+            <label for="menu-image">รูปเมนู</label>
+            <img class="menu-image-preview" alt="ตัวอย่างรูปเมนู" data-menu-image-preview
+                @if ($imageUrl) src="{{ $imageUrl }}" @else hidden @endif>
+            <input id="menu-image" name="image" type="file" accept="image/jpeg,image/png,image/webp"
+                aria-describedby="{{ $imageError ? 'menu-image-hint menu-image-error' : 'menu-image-hint' }}"
+                @if ($imageError) aria-invalid="true" @endif>
+            <p class="menu-hint" id="menu-image-hint">JPG, PNG หรือ WebP ขนาดไม่เกิน 2 MB</p>
+            @if ($imageError)
+                <p class="menu-field-error" id="menu-image-error">{{ $imageError }}</p>
+            @endif
+        </div>
     </section>
 
     @include('back-office.menu.options', [

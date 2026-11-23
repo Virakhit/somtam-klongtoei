@@ -18,6 +18,7 @@ class SaveMenuItemRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'category' => ['sometimes', 'nullable', 'string', 'max:60'],
             'price' => $price,
             'image' => ['bail', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'addons' => ['sometimes', 'array', 'list', 'max:'.MenuCatalog::MAX_ADDONS],
@@ -40,6 +41,7 @@ class SaveMenuItemRequest extends FormRequest
             'string' => ':attribute ต้องเป็นข้อความ',
             'name.max' => 'ชื่อเมนูต้องยาวไม่เกิน 120 ตัวอักษร',
             'description.max' => 'รายละเอียดต้องยาวไม่เกิน 1,000 ตัวอักษร',
+            'category.max' => 'ชื่อหมวดต้องยาวไม่เกิน 60 ตัวอักษร',
             'image.image' => 'กรุณาเลือกไฟล์รูป JPG, PNG หรือ WebP',
             'image.mimes' => 'กรุณาเลือกไฟล์รูป JPG, PNG หรือ WebP',
             'image.max' => 'รูปเมนูต้องมีขนาดไม่เกิน 2 MB',
@@ -63,6 +65,7 @@ class SaveMenuItemRequest extends FormRequest
         return [
             'name' => 'ชื่อเมนู',
             'description' => 'รายละเอียด',
+            'category' => 'หมวดอาหาร',
             'price' => 'ราคาขาย',
             'addons' => 'ตัวเลือกเพิ่มเติม',
             'addons.*' => 'ตัวเลือกเพิ่มเติม',
@@ -92,6 +95,7 @@ class SaveMenuItemRequest extends FormRequest
             'name' => $this->validated('name'),
             'description' => $this->validated('description'),
             'price_satang' => $this->satang((string) $this->validated('price')),
+            ...$this->safe()->only('category'),
         ];
     }
 

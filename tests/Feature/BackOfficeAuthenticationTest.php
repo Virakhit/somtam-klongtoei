@@ -124,6 +124,20 @@ class BackOfficeAuthenticationTest extends TestCase
             ->assertOk()->assertSee('ภาพรวมเมื่อวาน')->assertSee('QR-0092')->assertDontSee('QR-0178');
     }
 
+    public function test_shop_dashboard_shortcuts_link_to_the_modules_for_the_selected_day(): void
+    {
+        $shop = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
+        $yesterday = now('Asia/Bangkok')->subDay()->toDateString();
+        $report = route('back-office.reports.index', ['from' => $yesterday, 'to' => $yesterday]);
+
+        $this->actingAs($shop)->get(route('back-office.shop', ['period' => 'yesterday']))->assertOk()
+            ->assertSee('href="'.route('back-office.tables.index').'"', false)
+            ->assertSee('href="'.route('back-office.orders.index').'"', false)
+            ->assertSee('href="'.e($report).'"', false)
+            ->assertSee('href="'.e($report).'#reports-popular"', false)
+            ->assertSee('href="'.route('back-office.reviews.index').'"', false);
+    }
+
     public function test_admin_dashboard_counts_and_filters_only_back_office_accounts(): void
     {
         $admin = User::factory()->create(['back_office_role' => BackOfficeRole::Admin]);

@@ -74,14 +74,18 @@ class BackOfficeOrderController extends Controller
             ->with('order_notice', 'ส่งออเดอร์ #'.$order->id.' แล้ว');
     }
 
-    public function update(Request $request, Order $order, OrderService $orders): RedirectResponse
+    public function update(Request $request, Order $order, OrderService $orders): JsonResponse|RedirectResponse
     {
         $request->validate([
             'status' => ['required', Rule::enum(OrderStatus::class)->except([OrderStatus::Pending, OrderStatus::Cancelled])],
         ]);
 
         $target = OrderStatus::from($request->input('status'));
-        $orders->advance($order, $target);
+        $changed = $orders->advance($order, $target, $request->user());
+
+        if ($request->expectsJson()) {
+            return response()->json(['changed' => $changed]);
+        }
 
         return to_route('back-office.orders.index', ['table_session_id' => $order->table_session_id])
             ->with('order_notice', 'ออเดอร์ #'.$order->id.' '.$target->label());

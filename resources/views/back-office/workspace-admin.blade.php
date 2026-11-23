@@ -33,8 +33,6 @@
     </x-dashboard-metric>
 </div>
 
-@include('back-office.workspace-shortcuts')
-
 <div class="workspace-grid workspace-grid--admin">
     <section class="workspace-panel" id="accounts" aria-labelledby="accounts-heading">
         <header class="workspace-panel__header">
@@ -79,7 +77,7 @@
                     <li class="tone-{{ $roleDetails[$accountRole->value]['tone'] }}">
                         <span class="workspace-roles__icon"><x-back-office-icon :name="$accountRole->value" /></span>
                         <div><strong>{{ $accountRole->label() }}</strong><small>{{ $roleDetails[$accountRole->value]['description'] }}</small></div>
-                        <a href="{{ route('back-office.admin', ['account' => $accountRole->value]).'#accounts' }}" aria-label="ดูบัญชี{{ $accountRole->label() }}">
+                        <a href="{{ route('back-office.accounts.index', ['account' => $accountRole->value]) }}" aria-label="ดูบัญชี{{ $accountRole->label() }}">
                             {{ number_format($counts->get($accountRole->value, 0)) }} <x-back-office-icon name="arrow-right" />
                         </a>
                     </li>

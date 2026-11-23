@@ -73,4 +73,5 @@
             </main>
         </div>
     </div>
+    {{ $dialog ?? '' }}
 </x-back-office-layout>

@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use App\Enums\BackOfficeRole;
+use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -36,5 +39,12 @@ class User extends Authenticatable
     public function isBackOfficeSuspended(): bool
     {
         return $this->back_office_suspended_at !== null;
+    }
+
+    #[Scope]
+    protected function createdInLastSevenDays(Builder $query, CarbonImmutable $today): Builder
+    {
+        return $query->where('created_at', '>=', $today->subDays(6)->utc())
+            ->where('created_at', '<', $today->addDay()->utc());
     }
 }

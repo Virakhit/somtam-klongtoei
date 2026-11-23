@@ -18,6 +18,11 @@ class TableController extends Controller
 {
     public function index(Request $request): View
     {
+        return $this->tableList($request);
+    }
+
+    private function tableList(Request $request, ?TableSession $qrSession = null): View
+    {
         $search = $request->query('q');
         $search = is_string($search) ? mb_substr(trim($search), 0, 80) : '';
         $status = $request->query('status');
@@ -36,12 +41,16 @@ class TableController extends Controller
             default => null,
         };
 
+        $filters = array_filter(['q' => $search, 'status' => $status], fn ($value) => $value !== '');
+        $tables = $tables->orderBy('name')->paginate(24)->appends($filters);
+
         return view('back-office.tables.index', [
-            'tables' => $tables->orderBy('name')->paginate(24)
-                ->appends(array_filter(['q' => $search, 'status' => $status], fn ($value) => $value !== '')),
+            'tables' => $tables->withPath(route('back-office.tables.index')),
+            'listQuery' => $tables->currentPage() > 1 ? $filters + ['page' => $tables->currentPage()] : $filters,
             'search' => $search,
             'status' => $status,
             'canAddTables' => Gate::any(['access-shop', 'access-admin']),
+            'qrSession' => $qrSession,
         ]);
     }
 
@@ -76,20 +85,26 @@ class TableController extends Controller
         ]);
     }
 
-    public function open(Table $table, TableSessionService $sessions): RedirectResponse
+    public function open(Request $request, Table $table, TableSessionService $sessions): RedirectResponse
     {
         $session = $sessions->open($table);
 
-        return to_route('back-office.tables.sessions.qr', $session)->header('Cache-Control', 'no-store, private');
+        return to_route('back-office.tables.sessions.qr', [
+            'tableSession' => $session,
+            ...$request->only(['q', 'status', 'page']),
+        ])->header('Cache-Control', 'no-store, private');
     }
 
-    public function qr(TableSession $tableSession): Response
+    public function qr(Request $request, TableSession $tableSession): Response
     {
-        $open = $tableSession->closed_at === null;
+        $headers = ['Cache-Control' => 'no-store, private', 'Referrer-Policy' => 'no-referrer'];
+
+        if ($tableSession->closed_at === null) {
+            return response($this->tableList($request, $tableSession), 200, $headers);
+        }
 
         return response()->view('back-office.tables.qr', [
             'tableSession' => $tableSession,
-            'orderUrl' => $open ? route('ordering.tables.resolve', ['token' => $tableSession->qr_token]) : null,
-        ], $open ? 200 : 410, ['Cache-Control' => 'no-store, private', 'Referrer-Policy' => 'no-referrer']);
+        ], 410, $headers);
     }
 }

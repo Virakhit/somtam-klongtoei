@@ -33,10 +33,12 @@ class AppServiceProvider extends ServiceProvider
             'back-office.change-password',
             'back-office.login',
             'back-office.settings.index',
+            'back-office.tables.qr-dialog',
             'components.back-office-layout',
             'components.back-office-workspace',
             'components.payment-qr',
             'ordering.payments.show',
+            'ordering.self-order',
             'ordering.table-context',
             'orders.compose',
         ], function (\Illuminate\View\View $view): void {

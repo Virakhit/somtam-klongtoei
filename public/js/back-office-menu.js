@@ -22,6 +22,27 @@ if (createMenuTrigger && typeof createMenuDialog?.showModal === 'function') {
     }
 }
 
+for (const field of document.querySelectorAll('[data-menu-image]')) {
+    const input = field.querySelector('input[type="file"]');
+    const preview = field.querySelector('[data-menu-image-preview]');
+    const savedImage = preview.getAttribute('src');
+    let selectedImage;
+
+    input.addEventListener('change', () => {
+        if (selectedImage) URL.revokeObjectURL(selectedImage);
+
+        const file = input.files[0];
+        selectedImage = file ? URL.createObjectURL(file) : null;
+        const source = selectedImage ?? savedImage;
+        preview.hidden = !source;
+        if (source) {
+            preview.src = source;
+        } else {
+            preview.removeAttribute('src');
+        }
+    });
+}
+
 for (const group of document.querySelectorAll('[data-menu-options]')) {
     const rows = group.querySelector('[data-option-rows]');
     const template = group.querySelector('[data-option-template]');

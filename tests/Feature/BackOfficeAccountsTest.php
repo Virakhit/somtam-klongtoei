@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\BackOfficeRole;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -37,6 +38,35 @@ class BackOfficeAccountsTest extends TestCase
                 $response->assertSee($link, false);
             }
         }
+    }
+
+    public function test_admin_account_filters_work_without_dashboard_shortcuts(): void
+    {
+        $today = CarbonImmutable::parse('2026-11-23', 'Asia/Bangkok');
+        $this->travelTo($today->addHours(12));
+        $start = $today->subDays(6)->utc();
+        $admin = User::factory()->create(['back_office_role' => BackOfficeRole::Admin]);
+        $shop = User::factory()->create(['back_office_role' => BackOfficeRole::Shop, 'created_at' => $start]);
+        $employee = User::factory()->create(['back_office_role' => BackOfficeRole::Employee, 'created_at' => $start->subSecond()]);
+        $future = User::factory()->create(['back_office_role' => BackOfficeRole::Employee, 'created_at' => $today->addDay()->utc()]);
+
+        $index = 'back-office.accounts.index';
+        $dashboard = $this->actingAs($admin)->get(route('back-office.admin'))->assertOk();
+        $dashboard->assertSee('href="'.route($index).'"', false)
+            ->assertDontSee('class="workspace-nav__sections"', false)
+            ->assertDontSee('class="workspace-shortcuts"', false);
+
+        foreach ([$shop, $employee, $admin] as $account) {
+            $url = route($index, ['account' => $account->back_office_role->value]);
+            $this->get($url)->assertOk()
+                ->assertViewHas('selectedRole', $account->back_office_role)
+                ->assertSee($account->email);
+        }
+
+        $recentUrl = route($index, ['created' => 'last-7-days']);
+        $this->get($recentUrl)->assertOk()->assertViewHas('recentOnly', true)
+            ->assertSee($shop->email)->assertSee($admin->email)
+            ->assertDontSee($employee->email)->assertDontSee($future->email);
     }
 
     #[DataProvider('permissions')]

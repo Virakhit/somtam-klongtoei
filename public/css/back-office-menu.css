@@ -57,6 +57,10 @@
 .menu-table__actions { width: 1%; }
 .menu-table__actions .menu-actions { flex-wrap: nowrap; }
 .menu-table__actions .menu-button { white-space: nowrap; }
+.menu-item__summary { display: flex; align-items: center; gap: .75rem; }
+.menu-item__summary > div { min-width: 0; }
+.menu-item__image, .menu-image-preview { display: block; border-radius: var(--menu-radius); object-fit: cover; }
+.menu-item__image { flex: none; }
 .menu-item__name { font-size: 1rem; }
 .menu-card {
     padding: clamp(.875rem, 2vw, 1.25rem);
@@ -125,6 +129,9 @@
 .menu-fields [aria-invalid="true"] { border-color: var(--menu-primary-hover); }
 .menu-field-error { color: var(--error); font-size: .875rem; font-weight: 400; }
 .menu-price-field { max-width: 16rem; }
+.menu-image-field { display: grid; gap: .375rem; min-width: 0; }
+.menu-image-preview { width: min(100%, 10rem); aspect-ratio: 4 / 3; }
+.menu-fields .menu-image-field input { min-width: 0; }
 .menu-options__legend { padding-inline: .375rem; font-size: 1.125rem; font-weight: 700; }
 .menu-options__rows { display: grid; gap: .75rem; }
 .menu-options__rows:empty { display: none; }

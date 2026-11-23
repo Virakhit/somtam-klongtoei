@@ -44,9 +44,16 @@
                     <option value="suspended" @selected($status === 'suspended')>ระงับแล้ว</option>
                 </select>
             </label>
+            <label class="accounts-field">
+                วันที่สร้าง
+                <select name="created">
+                    <option value="">ทุกช่วงเวลา</option>
+                    <option value="last-7-days" @selected($recentOnly)>7 วันล่าสุด</option>
+                </select>
+            </label>
             <div class="accounts-actions">
                 <button class="accounts-button accounts-button--primary" type="submit">ค้นหา</button>
-                @if ($search !== '' || $selectedRole || $status)
+                @if ($search !== '' || $selectedRole || $status || $recentOnly)
                     <a class="accounts-button" href="{{ route('back-office.accounts.index') }}">ล้างตัวกรอง</a>
                 @endif
             </div>
