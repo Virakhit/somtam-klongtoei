@@ -28,11 +28,17 @@ class Promotion extends Model
 
     /** @param Builder<Promotion> $query */
     #[Scope]
-    protected function eligibleFor(Builder $query, int $subtotalSatang, CarbonImmutable $at): void
+    protected function activeAt(Builder $query, CarbonImmutable $at): void
     {
         $query->where('is_active', true)
-            ->where('minimum_subtotal_satang', '<=', $subtotalSatang)
             ->where('starts_at', '<=', $at->utc())
             ->where('ends_at', '>', $at->utc());
+    }
+
+    /** @param Builder<Promotion> $query */
+    #[Scope]
+    protected function eligibleFor(Builder $query, int $subtotalSatang, CarbonImmutable $at): void
+    {
+        $query->activeAt($at)->where('minimum_subtotal_satang', '<=', $subtotalSatang);
     }
 }

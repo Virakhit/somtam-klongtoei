@@ -1,8 +1,8 @@
 @if ($orders->isEmpty())
-    <p class="so-empty">โต๊ะนี้ยังไม่มีออเดอร์</p>
+    <p class="so-empty">คุณยังไม่มีออเดอร์ในรอบนี้</p>
 @else
     @if ($orders->count() > 30)
-        <p class="so-muted">แสดง 30 ออเดอร์ล่าสุดของโต๊ะ</p>
+        <p class="so-muted">แสดง 30 ออเดอร์ล่าสุดของคุณ</p>
     @endif
     <ol class="so-history">
         @foreach ($orders->take(30) as $order)
@@ -27,6 +27,12 @@
                     @endforeach
                 </ul>
                 <p class="so-order-total"><span>ยอดออเดอร์</span><strong>฿{{ number_format($order->total_satang / 100, 2) }}</strong></p>
+                @if ($order->customer_user_id === null && (auth()->guest() || auth()->user()->can('access-customer-account')))
+                    <form method="post" action="{{ route('ordering.orders.claim', [request()->route('token'), $order]) }}">
+                        @csrf
+                        <button type="submit" class="so-link">ผูกออเดอร์นี้กับบัญชี</button>
+                    </form>
+                @endif
             </li>
         @endforeach
     </ol>

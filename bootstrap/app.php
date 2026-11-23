@@ -21,7 +21,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToPriorityList(AuthenticatesSessions::class, RequireBackOfficePasswordChange::class);
 
         $middleware->redirectGuestsTo(fn (Request $request) => route(
-            $request->routeIs('back-office.employee') ? 'employee.login' : 'login'
+            match (true) {
+                $request->routeIs('customer.*') => 'customer.login',
+                $request->routeIs('back-office.employee') => 'employee.login',
+                default => 'login',
+            }
+        ));
+        $middleware->redirectUsersTo(fn (Request $request) => route(
+            $request->user()->back_office_role === null ? 'customer.profile' : 'dashboard'
         ));
     })
     ->withExceptions(function (Exceptions $exceptions): void {

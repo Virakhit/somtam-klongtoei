@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers\BackOffice;
 
+use App\Enums\PaymentMethod;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\TableSession;
+use App\Services\Payments\CheckoutQuote;
 use App\Services\Payments\CheckoutService;
 use App\Services\Payments\ShopPaymentQr;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -24,6 +27,7 @@ class PaymentController extends Controller
         return view('back-office.payments.index', [
             'rounds' => $rounds,
             'selected' => $selected,
+            'method' => $request->query('method') === 'cash' ? PaymentMethod::Cash : PaymentMethod::Qr,
             'quote' => $selected ? $checkout->quote($selected) : null,
             'qrUrl' => $qr->url(),
             'recentPayments' => Payment::query()->with(['tableSession.table', 'confirmer'])
@@ -38,13 +42,19 @@ class PaymentController extends Controller
         $roundId = filter_var($tableSession, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         abort_if($roundId === false, 404);
         $round = TableSession::query()->findOrFail($roundId);
-        $redirect = redirect()->route('back-office.payments.index', ['session' => $round->getKey()]);
+        $parameters = ['session' => $round->getKey()];
+        if ($request->input('payment_method') === PaymentMethod::Cash->value) {
+            $parameters['method'] = PaymentMethod::Cash->value;
+        }
+        $redirect = redirect()->route('back-office.payments.index', $parameters);
 
         try {
             $input = $request->validate([
+                'payment_method' => ['sometimes', 'required', 'string', Rule::enum(PaymentMethod::class)],
                 'quote_version' => ['required', 'string', 'regex:/\A[0-9a-f]{64}\z/'],
                 'received_baht' => ['required', 'string', 'regex:/\A[0-9]{1,11}(?:\.[0-9]{1,2})?\z/'],
             ], [
+                'payment_method.*' => 'กรุณาเลือกวิธีชำระเงินอีกครั้ง',
                 'quote_version.*' => 'กรุณาเปิดสรุปยอดของรอบนี้ใหม่ก่อนยืนยัน',
                 'received_baht.*' => 'กรุณากรอกจำนวนเงินบาทโดยใช้ทศนิยมไม่เกิน 2 ตำแหน่ง',
             ]);
@@ -52,7 +62,8 @@ class PaymentController extends Controller
             [$baht, $fraction] = array_pad(explode('.', $input['received_baht'], 2), 2, '');
             $receivedSatang = (int) $baht * 100 + (int) str_pad($fraction, 2, '0');
 
-            $checkout->confirm($round, $request->user(), $input['quote_version'], $receivedSatang);
+            $method = PaymentMethod::from($input['payment_method'] ?? PaymentMethod::Qr->value);
+            $payment = $checkout->confirm($round, $request->user(), $input['quote_version'], $receivedSatang, $method);
         } catch (ValidationException $exception) {
             $errors = $exception->errors();
             if (isset($errors['quote_version'])) {
@@ -63,6 +74,11 @@ class PaymentController extends Controller
             return $redirect->withErrors($errors);
         }
 
-        return $redirect->with('payment_status', 'บันทึกการยืนยันยอดและปิดรอบโต๊ะแล้ว');
+        $message = 'บันทึกการยืนยันยอดและปิดรอบโต๊ะแล้ว';
+        if ($payment->payment_method === PaymentMethod::Cash) {
+            $message .= ' · เงินทอน '.CheckoutQuote::baht($payment->cash_received_satang - $payment->net_satang).' บาท';
+        }
+
+        return $redirect->with('payment_status', $message);
     }
 }

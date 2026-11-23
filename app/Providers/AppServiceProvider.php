@@ -5,6 +5,10 @@ namespace App\Providers;
 use App\Enums\BackOfficeRole;
 use App\Models\ShopSetting;
 use App\Models\User;
+use App\Services\GuestOrderOwnership;
+use App\Services\Reviews\OrderClaim;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -24,10 +28,19 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Logging in starts a new QR history, including on a shared device.
+        Event::listen(Login::class, static function (): void {
+            GuestOrderOwnership::forget();
+            session()->forget(OrderClaim::SESSION_KEY);
+        });
+
+        Gate::define('access-customer-account', fn (User $user) => $user->back_office_role === null && ! $user->isBackOfficeSuspended());
+        Gate::define('access-back-office', fn (User $user) => $user->back_office_role !== null);
         Gate::define('access-shop', fn (User $user) => $user->back_office_role === BackOfficeRole::Shop);
         Gate::define('access-admin', fn (User $user) => $user->back_office_role === BackOfficeRole::Admin);
         Gate::define('access-employee', fn (User $user) => $user->back_office_role === BackOfficeRole::Employee);
         Gate::define('manage-shop-settings', fn (User $user) => $user->canAny(['access-shop', 'access-admin']));
+        Gate::define('view-system-alerts', fn (User $user) => $user->canAny(['access-shop', 'access-admin']));
 
         View::composer([
             'back-office.change-password',

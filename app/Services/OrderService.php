@@ -33,7 +33,7 @@ class OrderService
         $session = $this->tableSessions->resolveToken($token);
         abort_if($session === null, 404, 'QR นี้ใช้ไม่ได้หรือรอบโต๊ะปิดแล้ว');
 
-        return $this->place($session->id, OrderSource::Qr, null, $input);
+        return $this->place($session->id, OrderSource::Qr, null, $input, GuestOrderOwnership::hashFor($session));
     }
 
     public function advance(Order $order, OrderStatus $target, ?User $actor = null): bool
@@ -87,7 +87,7 @@ class OrderService
     }
 
     /** @return array{order: Order, replayed: bool} */
-    private function place(int $sessionId, OrderSource $source, ?int $userId, array $input): array
+    private function place(int $sessionId, OrderSource $source, ?int $userId, array $input, ?string $guestOwnerHash = null): array
     {
         $validated = Validator::make($input, [
             'request_id' => ['required', 'uuid'],
@@ -118,12 +118,16 @@ class OrderService
         }, $validated['items']);
         $requestHash = hash('sha256', json_encode([$source->value, $userId, $lines], JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($sessionId, $source, $userId, $lines, $requestId, $requestHash): array {
+        return DB::transaction(function () use ($sessionId, $source, $userId, $lines, $requestId, $requestHash, $guestOwnerHash): array {
             $this->lockOpenSession($sessionId);
             $existing = Order::query()->where('table_session_id', $sessionId)->where('request_id', $requestId)->first();
 
             if ($existing !== null) {
-                abort_unless(hash_equals($existing->request_hash, $requestHash), 409, 'รหัสส่งออเดอร์นี้ถูกใช้แล้ว กรุณาเปิดหน้าสั่งใหม่');
+                abort_unless(
+                    $existing->guest_owner_hash === $guestOwnerHash && hash_equals($existing->request_hash, $requestHash),
+                    409,
+                    'รหัสส่งออเดอร์นี้ถูกใช้แล้ว กรุณาเปิดหน้าสั่งใหม่',
+                );
 
                 return ['order' => $existing, 'replayed' => true];
             }
@@ -146,6 +150,7 @@ class OrderService
                 'total_satang' => array_sum(array_column($snapshots, 'line_total_satang')),
                 'request_id' => $requestId,
                 'request_hash' => $requestHash,
+                'guest_owner_hash' => $guestOwnerHash,
             ]);
             $order->items()->createMany($snapshots);
 

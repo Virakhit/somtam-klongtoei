@@ -2,6 +2,7 @@
 
 namespace App\Services\Payments;
 
+use App\Enums\PaymentMethod;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\TableSession;
@@ -52,9 +53,14 @@ class CheckoutService
         }, 5);
     }
 
-    public function confirm(TableSession $tableSession, User $confirmer, string $version, int $receivedSatang): Payment
-    {
-        return DB::transaction(function () use ($tableSession, $confirmer, $version, $receivedSatang): Payment {
+    public function confirm(
+        TableSession $tableSession,
+        User $confirmer,
+        string $version,
+        int $receivedSatang,
+        PaymentMethod $method = PaymentMethod::Qr,
+    ): Payment {
+        return DB::transaction(function () use ($tableSession, $confirmer, $version, $receivedSatang, $method): Payment {
             $session = $this->lockSession($tableSession);
 
             if (Payment::query()->where('table_session_id', $session->getKey())->exists()) {
@@ -76,7 +82,11 @@ class CheckoutService
                 throw ValidationException::withMessages(['checkout' => 'รอบนี้ยังไม่มีออเดอร์ที่คิดเงินได้']);
             }
 
-            if ($receivedSatang !== $quote->netSatang()) {
+            if ($method === PaymentMethod::Cash && $receivedSatang < $quote->netSatang()) {
+                throw ValidationException::withMessages(['received_baht' => 'เงินสดที่รับยังไม่พอกับยอดสุทธิของรอบนี้']);
+            }
+
+            if ($method === PaymentMethod::Qr && $receivedSatang !== $quote->netSatang()) {
                 throw ValidationException::withMessages(['received_baht' => 'ยอดโอนที่ตรวจแล้วไม่ตรงกับยอดสุทธิของรอบนี้']);
             }
 
@@ -84,6 +94,8 @@ class CheckoutService
                 'table_session_id' => $session->getKey(),
                 'net_satang' => $quote->netSatang(),
                 'discount_satang' => $quote->discountSatang,
+                'payment_method' => $method,
+                'cash_received_satang' => $method === PaymentMethod::Cash ? $receivedSatang : null,
                 'confirmed_by' => $confirmer->getKey(),
                 'confirmed_at' => $confirmedAt,
             ]);

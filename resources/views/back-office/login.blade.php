@@ -105,6 +105,9 @@
                 <x-back-office-icon :name="$employee ? 'shop' : 'employee'" />
                 {{ $employee ? 'เข้าสู่ระบบร้านค้าและผู้ดูแล' : 'เข้าสู่ระบบพนักงาน' }}
             </a>
+            @unless ($employee)
+                <a href="{{ route('customer.login') }}" class="sign-in__secondary">บัญชีสมาชิกสำหรับลูกค้า</a>
+            @endunless
         </div>
     </main>
 </x-back-office-layout>

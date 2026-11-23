@@ -25,5 +25,15 @@
         </x-slot:dashboardNavigation>
     @endif
 
+    @can('view-system-alerts')
+        <section class="workspace-panel" aria-labelledby="system-alerts-heading" data-system-alerts>
+            <header class="workspace-panel__header">
+                <h2 id="system-alerts-heading"><a href="{{ route('back-office.system-alerts.index', absolute: false) }}">แจ้งเตือนข้อผิดพลาดของระบบ</a></h2>
+            </header>
+            <p class="workspace-panel__meta" role="status" data-latest-error></p>
+        </section>
+        <script src="{{ asset('js/system-error-alerts.js') }}" defer></script>
+    @endcan
+
     @include($shop ? 'back-office.workspace-shop' : 'back-office.workspace-admin')
 </x-back-office-workspace>

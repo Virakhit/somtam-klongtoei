@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\BackOfficeRole;
 use App\Enums\OrderStatus;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Table;
+use App\Models\User;
 use App\Services\OrderService;
 use App\Services\TableSessionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,39 +40,78 @@ class CustomerSelfOrderTest extends TestCase
             ->assertSee(route('ordering.payments.show', $round->qr_token, absolute: false));
     }
 
-    public function test_order_status_uses_its_table_round_and_only_shows_public_snapshots(): void
+    public function test_two_guest_sessions_at_one_table_only_see_and_replay_their_own_orders(): void
     {
         $sessions = app(TableSessionService::class);
         $round = $sessions->open(Table::create(['name' => 'โต๊ะหนึ่ง']));
         $other = $sessions->open(Table::create(['name' => 'โต๊ะอื่น']));
-        $orders = app(OrderService::class);
-        $item = MenuItem::create(['name' => 'คอหมูย่าง', 'price_satang' => 9500]);
-        $otherItem = MenuItem::create(['name' => 'ปลาทอด', 'price_satang' => 12500]);
-        $requestId = (string) Str::uuid();
-
-        $order = $orders->placeFromQr($round->qr_token, [
-            'request_id' => $requestId,
-            'items' => [['menu_item_id' => $item->id, 'quantity' => 2]],
-        ])['order'];
-        $orders->placeFromQr($other->qr_token, [
-            'request_id' => (string) Str::uuid(),
-            'items' => [['menu_item_id' => $otherItem->id, 'quantity' => 1]],
-        ]);
-        Order::query()->whereKey($order->id)->update(['status' => OrderStatus::Ready]);
-        $item->update(['name' => 'ชื่อที่เพิ่งเปลี่ยน']);
-
+        $menu = route('ordering.orders.create', $round->qr_token);
         $url = route('ordering.orders.index', $round->qr_token);
-        $this->get($url)->assertOk()
-            ->assertHeader('Cache-Control', 'no-store, private')
-            ->assertHeader('Referrer-Policy', 'no-referrer')
-            ->assertSee('พร้อมเสิร์ฟ')
-            ->assertSee('2 × คอหมูย่าง')
-            ->assertSee('190.00')
-            ->assertDontSee('ชื่อที่เพิ่งเปลี่ยน')
-            ->assertDontSee('ปลาทอด')
-            ->assertDontSee($requestId);
+        $store = route('ordering.orders.store', $round->qr_token);
+        $cookie = config('session.cookie');
+        $guestA = $this->get($menu)->assertOk()->getCookie($cookie)->getValue();
+        $this->app['session']->flush();
+        $guestB = $this->get($menu)->assertOk()->getCookie($cookie)->getValue();
+        $this->assertNotSame($guestA, $guestB);
 
+        $grilled = MenuItem::create(['name' => 'คอหมูย่าง', 'price_satang' => 9500]);
+        $fish = MenuItem::create(['name' => 'ปลาทอด', 'price_satang' => 12500]);
+        $salad = MenuItem::create(['name' => 'ตำไทย', 'price_satang' => 5000]);
+        $rice = MenuItem::create(['name' => 'ข้าวเหนียว', 'price_satang' => 1500]);
+        $payloadA = $this->payload($grilled, 2);
+        $payloadB = $this->payload($fish);
+        $this->useGuestSession($guestA);
+        $idA = $this->postJson($store, $payloadA)->assertCreated()->json('id');
+        $this->postJson(route('ordering.orders.store', $other->qr_token), $this->payload($salad))->assertCreated();
+
+        $this->useGuestSession($guestB);
+        $this->get($url.'?order_id='.$idA)->assertOk()->assertDontSee($grilled->name);
+        $this->postJson($store, $payloadA)->assertConflict()->assertJsonMissingPath('total_satang');
+        $idB = $this->postJson($store, $payloadB)->assertCreated()->json('id');
+        $staff = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
+        $orders = app(OrderService::class);
+        $orders->placeForStaff($round, $staff, $this->payload($rice));
+        // Existing orders with no guest proof still contribute to the bill.
+        $legacyPayload = $this->payload($salad);
+        $legacy = $orders->placeFromQr($round->qr_token, $legacyPayload)['order'];
+        $legacy->update(['guest_owner_hash' => null]);
+        $this->postJson($store, $legacyPayload)->assertConflict()->assertJsonMissingPath('id');
+        $this->get($url)->assertOk()->assertSee('ออเดอร์ #'.$idB.'<', false)
+            ->assertSee($fish->name)->assertDontSee($grilled->name)->assertDontSee($rice->name)->assertDontSee($salad->name);
+
+        $orderA = Order::findOrFail($idA);
+        $orderA->update(['status' => OrderStatus::Ready]);
+        $grilled->update(['name' => 'ชื่อที่เพิ่งเปลี่ยน']);
+        $this->useGuestSession($guestA);
+        $this->postJson($store, $payloadA)->assertOk()->assertExactJson(['id' => $idA, 'total_satang' => 19000, 'replayed' => true]);
+        $this->get($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertSee('พร้อมเสิร์ฟ')->assertSee('2 × คอหมูย่าง')->assertSee('190.00')
+            ->assertDontSee('ชื่อที่เพิ่งเปลี่ยน')->assertDontSee($fish->name)->assertDontSee($salad->name)
+            ->assertDontSee($rice->name)->assertDontSee($payloadA['request_id'])->assertDontSee($orderA->guest_owner_hash);
+        $this->get(route('ordering.payments.show', $round->qr_token))->assertOk()->assertSee('380.00');
+        $this->assertSame(38000, $orders->subtotalSatang($round->id));
+
+        $this->app['session']->invalidate();
+        $this->get($url)->assertOk()->assertDontSee('คอหมูย่าง')->assertDontSee($fish->name)->assertDontSee($salad->name);
         $round->forceFill(['closed_at' => now()])->save();
-        $this->get($url)->assertNotFound()->assertDontSee('คอหมูย่าง');
+        $this->useGuestSession($guestB);
+        $this->get($url)->assertNotFound()->assertDontSee($fish->name);
+        $this->postJson($store, $payloadB)->assertNotFound();
+        $newRound = $sessions->open($round->table);
+        $this->get(route('ordering.orders.index', $newRound->qr_token))->assertOk()->assertDontSee($fish->name);
+        $this->actingAs($staff)->get(route('back-office.orders.index', ['table_session_id' => $round->id]))
+            ->assertOk()->assertSee('คอหมูย่าง')->assertSee($fish->name)->assertSee($rice->name)->assertSee($salad->name);
+    }
+
+    private function useGuestSession(string $sessionId): void
+    {
+        // Clear the test application's in-memory attributes before loading the browser's cookie.
+        $this->app['session']->flush();
+        $this->withCookie(config('session.cookie'), $sessionId)->withCredentials();
+    }
+
+    private function payload(MenuItem $item, int $quantity = 1): array
+    {
+        return ['request_id' => (string) Str::uuid(), 'items' => [['menu_item_id' => $item->id, 'quantity' => $quantity]]];
     }
 }

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['menu_item_id', 'menu_item_name', 'quantity', 'base_price_satang', 'options_snapshot', 'unit_price_satang', 'line_total_satang'])]
 class OrderItem extends Model
@@ -20,6 +21,11 @@ class OrderItem extends Model
             'unit_price_satang' => 'integer',
             'line_total_satang' => 'integer',
         ];
+    }
+
+    public function review(): HasOne
+    {
+        return $this->hasOne(Review::class);
     }
 
     public function order(): BelongsTo

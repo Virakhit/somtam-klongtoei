@@ -217,7 +217,7 @@ class BackOfficeReviewsTest extends TestCase
         }
     }
 
-    public function test_no_customer_order_link_or_review_write_route_is_available(): void
+    public function test_unscoped_order_ids_and_back_office_cannot_create_a_customer_review(): void
     {
         $member = User::factory()->create();
         $item = $this->orderItem($this->openSession());

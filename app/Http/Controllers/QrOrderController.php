@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Services\GuestOrderOwnership;
 use App\Services\MenuCatalog;
 use App\Services\OrderService;
 use App\Services\TableSessionService;
@@ -22,10 +23,13 @@ class QrOrderController extends Controller
             return response()->view('ordering.table-context', ['tableSession' => null], 404);
         }
 
+        // Persist the guest proof with the menu, before the first order can be submitted or retried.
+        $attemptScope = hash('sha256', GuestOrderOwnership::hashFor($session));
         $menu = $catalog->available()->orderBy('name')->orderBy('id')->get();
 
         return response()->view('ordering.self-order', [
             'tableSession' => $session,
+            'attemptScope' => $attemptScope,
             'menu' => $menu,
             'categories' => $menu->groupBy(fn ($item) => $item->category ?? '')
                 ->sortKeysUsing(fn ($a, $b) => ((string) $a === '') <=> ((string) $b === '') ?: strnatcasecmp((string) $a, (string) $b)),
@@ -44,7 +48,9 @@ class QrOrderController extends Controller
         }
 
         return view('ordering.self-order-history', [
-            'orders' => Order::query()->whereBelongsTo($session)->with('items')->latest('id')->limit(31)->get(),
+            'orders' => Order::query()->whereBelongsTo($session)
+                ->where('guest_owner_hash', GuestOrderOwnership::hashFor($session))
+                ->with('items')->latest('id')->limit(31)->get(),
         ]);
     }
 

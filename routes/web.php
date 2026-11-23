@@ -15,7 +15,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/employee/login', [BackOfficeSessionController::class, 'storeEmployee'])->name('employee.login.store');
 });
 
-Route::middleware(['auth', 'auth.session'])->group(function () {
+Route::middleware(['auth', 'auth.session', 'can:access-back-office'])->group(function () {
     Route::get('/back-office/change-password', [InitialPasswordController::class, 'edit'])
         ->name('back-office.password.change');
     Route::put('/back-office/change-password', [InitialPasswordController::class, 'update'])
@@ -23,7 +23,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/logout', [BackOfficeSessionController::class, 'destroy'])->name('logout');
 });
 
-Route::middleware(['auth', 'auth.session', RequireBackOfficePasswordChange::class])->group(function () {
+Route::middleware(['auth', 'auth.session', RequireBackOfficePasswordChange::class, 'can:access-back-office'])->group(function () {
     Route::get('/back-office', [BackOfficeSessionController::class, 'dashboard'])->name('dashboard');
 
     Route::get('/back-office/shop', [BackOfficeDashboardController::class, 'shop'])
@@ -45,3 +45,5 @@ Route::middleware(['auth', 'auth.session', RequireBackOfficePasswordChange::clas
 foreach (glob(__DIR__.'/ordering/*.php') as $module) {
     require $module;
 }
+
+require __DIR__.'/customer-account.php';

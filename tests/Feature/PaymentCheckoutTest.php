@@ -15,6 +15,7 @@ use App\Services\TableSessionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PaymentCheckoutTest extends TestCase
@@ -54,7 +55,11 @@ class PaymentCheckoutTest extends TestCase
 
         $page = $this->actingAs($employee)->get($this->index($session))
             ->assertOk()->assertSee('75.55 บาท')->assertDontSee('165.55 บาท')->assertDontSee('99.00 บาท');
-        $input = ['quote_version' => $page->viewData('quote')->version(), 'received_baht' => '75.55'];
+        $input = ['payment_method' => 'qr', 'quote_version' => $page->viewData('quote')->version(), 'received_baht' => '75.55'];
+        $url = route('back-office.payments.confirm', $session);
+        $this->post($url, ['received_baht' => ''] + $input)->assertSessionHasErrors('received_baht');
+        $this->post($url, ['received_baht' => '75.56'] + $input)->assertSessionHasErrors('received_baht');
+        $this->assertNull($session->refresh()->closed_at);
         $this->assertDatabaseCount('payments', 0);
 
         $this->post(route('back-office.payments.confirm', $session), $input + ['confirmed_by' => $shop->id, 'net_satang' => 1])
@@ -65,6 +70,8 @@ class PaymentCheckoutTest extends TestCase
             'table_session_id' => $session->id,
             'net_satang' => 7555,
             'discount_satang' => 0,
+            'payment_method' => 'qr',
+            'cash_received_satang' => null,
             'confirmed_by' => $employee->id,
             'confirmed_at' => $timestamp,
         ]);
@@ -79,6 +86,58 @@ class PaymentCheckoutTest extends TestCase
         $this->post(route('back-office.payments.confirm', $session), $input)->assertSessionHasErrors('checkout');
         $this->assertDatabaseCount('payments', 1);
         $this->assertDatabaseHas('table_sessions', ['id' => $next->id, 'closed_at' => null]);
+    }
+
+    public static function cashAmounts(): array
+    {
+        return [['75.55', 7555, '0.00'], ['100', 10000, '24.45']];
+    }
+
+    #[DataProvider('cashAmounts')]
+    public function test_employee_confirms_cash_and_gets_server_calculated_change(string $amount, int $satang, string $change): void
+    {
+        $round = $this->openTable('โต๊ะเงินสด');
+        $this->order($round, 7555);
+        $staff = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
+        $page = $this->actingAs($staff)->get($this->index($round).'&method=cash')
+            ->assertOk()->assertSee('เงินสดที่รับ')->assertSee('data-keypad', false)->assertSee('75.55 บาท');
+        $this->assertNull($round->refresh()->closed_at);
+        $input = [
+            'payment_method' => 'cash',
+            'quote_version' => $page->viewData('quote')->version(),
+            'received_baht' => $amount,
+            'net_satang' => 1,
+            'change_satang' => 100000,
+        ];
+        $url = route('back-office.payments.confirm', $round);
+        $this->post($url, $input)->assertSessionHasNoErrors()
+            ->assertSessionHas('payment_status', fn ($message) => str_contains($message, "เงินทอน {$change} บาท"));
+        $this->assertDatabaseHas('payments', [
+            'table_session_id' => $round->id, 'confirmed_by' => $staff->id,
+            'net_satang' => 7555, 'payment_method' => 'cash', 'cash_received_satang' => $satang,
+        ]);
+        $this->assertNotNull($round->refresh()->closed_at);
+        $this->post($url, $input)->assertSessionHasErrors('checkout');
+        $this->assertDatabaseCount('payments', 1);
+    }
+
+    public function test_insufficient_cash_invalid_tender_and_stale_cash_quote_leave_round_open(): void
+    {
+        $round = $this->openTable('โต๊ะเงินสด');
+        $this->order($round, 7555);
+        $staff = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
+        $quote = $this->actingAs($staff)->get($this->index($round))->viewData('quote');
+        $url = route('back-office.payments.confirm', $round);
+        $input = ['quote_version' => $quote->version(), 'payment_method' => 'cash', 'received_baht' => '75.54'];
+        $this->post($url, $input)->assertSessionHasErrors('received_baht');
+        $this->post($url, ['received_baht' => '75.555'] + $input)->assertSessionHasErrors('received_baht');
+        $this->post($url, ['payment_method' => 'unknown', 'received_baht' => '75.55'] + $input)
+            ->assertSessionHasErrors('payment_method');
+        $this->order($round, 100);
+        $this->post($url, ['received_baht' => '100'] + $input)->assertSessionHasErrors('checkout');
+        $this->get($this->index($round).'&method=cash')->assertSee('76.55 บาท');
+        $this->assertNull($round->refresh()->closed_at);
+        $this->assertDatabaseCount('payments', 0);
     }
 
     public function test_stale_or_mismatched_amount_displays_current_total_without_closing_the_round(): void
@@ -160,7 +219,16 @@ class PaymentCheckoutTest extends TestCase
             $session = $this->openTable('โต๊ะ QR');
             $this->order($session, 12500);
             $this->get(route('ordering.payments.show', $session->qr_token))
-                ->assertOk()->assertSee('src="/checkout.png"', false)->assertSee('125.00 บาทในแอปธนาคาร');
+                ->assertOk()->assertSee('src="/checkout.png"', false)->assertSee('125.00 บาทในแอปธนาคาร')
+                ->assertDontSee('name="received_baht"', false)->assertDontSee('data-keypad', false);
+
+            foreach (BackOfficeRole::cases() as $role) {
+                $staff = User::factory()->create(['back_office_role' => $role]);
+                $this->actingAs($staff)->get($this->index($session))->assertOk()
+                    ->assertSee('125.00 บาท')->assertSee('src="/checkout.png"', false)->assertSee('ยอดโอนที่ตรวจแล้ว');
+            }
+            $this->assertDatabaseCount('payments', 0);
+            $this->assertNull($session->refresh()->closed_at);
         } finally {
             if (is_file($image)) {
                 unlink($image);

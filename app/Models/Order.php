@@ -12,8 +12,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['table_session_id', 'placed_by', 'source', 'status', 'total_satang', 'request_id', 'request_hash'])]
-#[Hidden(['request_id', 'request_hash'])]
+#[Fillable(['table_session_id', 'placed_by', 'source', 'status', 'total_satang', 'request_id', 'request_hash', 'guest_owner_hash'])]
+#[Hidden(['request_id', 'request_hash', 'guest_owner_hash'])]
 class Order extends Model
 {
     protected function casts(): array

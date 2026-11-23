@@ -130,3 +130,23 @@
     .payments-checkout { grid-template-columns: 1fr; }
     .payments-qr-panel { grid-row: 1; }
 }
+
+.payments-methods, .payments-keypad:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+}
+.payments-methods .payments-round { justify-content: center; font-weight: 700; }
+.payments-keypad:not([hidden]) { grid-template-columns: repeat(3, 1fr); }
+.payments-keypad button {
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+}
+.payments-confirm output { padding-block: 8px; font-weight: 700; }
+.payments-confirm button:disabled { opacity: .55; cursor: default; }
+.payments-checkout .payments-qr-panel { margin-top: 12px; }

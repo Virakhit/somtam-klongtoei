@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Services\Ordering;
+
+use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\Promotion;
+use App\Services\Reports\SalesReportPeriod;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+
+class CustomerMenuHighlights
+{
+    /** @return Collection<int, string> */
+    public function bestSellersToday(): Collection
+    {
+        $today = CarbonImmutable::today(SalesReportPeriod::TIMEZONE)->toDateString();
+        $period = new SalesReportPeriod($today, $today);
+        $available = MenuItem::query()->available()->select('id', 'name');
+
+        // Link sales to the same catalog item even if the shop has renamed it.
+        return Order::query()->billable()
+            ->join('payments', 'payments.table_session_id', '=', 'orders.table_session_id')
+            ->where('payments.confirmed_at', '>=', $period->startUtc())
+            ->where('payments.confirmed_at', '<', $period->endExclusiveUtc())
+            ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+            ->joinSub($available, 'menu', 'menu.id', '=', 'order_items.menu_item_id')
+            ->groupBy('menu.name')
+            ->orderByRaw('SUM(order_items.quantity) DESC')
+            ->orderBy('menu.name')
+            ->limit(3)
+            ->toBase()->pluck('menu.name');
+    }
+
+    /** @return Collection<int, Promotion> */
+    public function promotionNotices(): Collection
+    {
+        return Promotion::query()->activeAt(CarbonImmutable::now('UTC'))
+            ->orderBy('ends_at')->orderBy('id')
+            ->get(['name', 'discount_type', 'discount_value', 'minimum_subtotal_satang', 'ends_at']);
+    }
+}

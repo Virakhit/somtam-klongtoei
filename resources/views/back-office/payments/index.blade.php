@@ -1,12 +1,15 @@
-<x-back-office-workspace title="คิดเงินและยืนยันยอดโอน">
+@use('App\Enums\PaymentMethod')
+
+<x-back-office-workspace title="คิดเงินประจำโต๊ะ">
     <x-slot:head>
         <link rel="stylesheet" href="{{ asset('css/back-office-payments.css') }}">
+        <script src="{{ asset('js/back-office-payments.js') }}" defer></script>
     </x-slot:head>
 
     <div class="payments-page">
         <header class="workspace-heading">
             <div>
-                <h1>คิดเงินและยืนยันยอดโอน</h1>
+                <h1>คิดเงินประจำโต๊ะ</h1>
                 <p>ตรวจยอดของรอบโต๊ะก่อนยืนยันและปิดรอบ</p>
             </div>
         </header>
@@ -44,32 +47,57 @@
                                 <div class="payments-totals__net"><dt>ยอดสุทธิ</dt><dd>{{ $quote::baht($quote->netSatang()) }} บาท</dd></div>
                             </dl>
 
-                            @if ($quote->orderCount > 0)
-                                <form class="payments-confirm" method="post"
-                                    action="{{ route('back-office.payments.confirm', $selected) }}">
-                                    @csrf
-                                    <input type="hidden" name="quote_version" value="{{ $quote->version() }}">
-                                    @if ($quote->netSatang() > 0)
-                                        <label for="received-baht">ยอดโอนที่ตรวจแล้ว (บาท)</label>
-                                        <input id="received-baht" name="received_baht" type="text" inputmode="decimal" maxlength="14"
-                                            required aria-describedby="transfer-help @error('received_baht') transfer-error @enderror"
-                                            @error('received_baht') aria-invalid="true" @enderror>
-                                        <p id="transfer-help">ตรวจสอบยอดที่ร้านได้รับก่อนกดยืนยัน</p>
-                                        @error('received_baht')
-                                            <p id="transfer-error" class="field-error" role="alert">{{ $message }}</p>
-                                        @enderror
-                                    @else
-                                        <input type="hidden" name="received_baht" value="0">
-                                    @endif
-                                    <button class="payments-button" type="submit">ยืนยันยอดและปิดรอบโต๊ะ</button>
-                                </form>
+                            @if ($method === PaymentMethod::Qr && $quote->orderCount > 0)
+                                <div class="payments-qr-panel">
+                                    <h3>ชำระเงินด้วย QR ของร้าน</h3>
+                                    <x-payment-qr :quote="$quote" :qr-url="$qrUrl" />
+                                </div>
                             @endif
                         </div>
 
-                        <div class="payments-qr-panel">
-                            <h3>ชำระเงินด้วย QR ของร้าน</h3>
-                            <x-payment-qr :quote="$quote" :qr-url="$qrUrl" />
-                        </div>
+                        @if ($quote->orderCount > 0)
+                            <div>
+                                <nav class="payments-methods" aria-label="วิธีชำระเงิน">
+                                    @foreach (PaymentMethod::cases() as $option)
+                                        <a class="payments-round" href="{{ route('back-office.payments.index', ['session' => $selected->id, 'method' => $option->value]) }}"
+                                            @if ($method === $option) aria-current="page" @endif>{{ $option->label() }}</a>
+                                    @endforeach
+                                </nav>
+                                @error('payment_method')
+                                    <p class="field-error" role="alert">{{ $message }}</p>
+                                @enderror
+                                <form class="payments-confirm" method="post" action="{{ route('back-office.payments.confirm', $selected) }}"
+                                    @if ($method === PaymentMethod::Cash) data-cash-total="{{ $quote->netSatang() }}" @endif>
+                                    @csrf
+                                    <input type="hidden" name="payment_method" value="{{ $method->value }}">
+                                    <input type="hidden" name="quote_version" value="{{ $quote->version() }}">
+                                    @if ($quote->netSatang() > 0 || $method === PaymentMethod::Cash)
+                                        <label for="received-baht">{{ $method === PaymentMethod::Cash ? 'เงินสดที่รับ (บาท)' : 'ยอดโอนที่ตรวจแล้ว (บาท)' }}</label>
+                                        <input id="received-baht" name="received_baht" type="text" inputmode="decimal" maxlength="14"
+                                            autocomplete="off" required aria-describedby="payment-help @error('received_baht') amount-error @enderror"
+                                            @error('received_baht') aria-invalid="true" @enderror>
+                                        @if ($method === PaymentMethod::Cash)
+                                            <div class="payments-keypad" data-keypad hidden>
+                                                @foreach (['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'ลบ'] as $key)
+                                                    <button type="button" data-key="{{ $key }}">{{ $key }}</button>
+                                                @endforeach
+                                            </div>
+                                            <output id="payment-help" for="received-baht" aria-live="polite">เงินทอน —</output>
+                                        @else
+                                            <p id="payment-help">ตรวจเงินเข้าบัญชีร้าน แล้วกรอกยอดที่ได้รับจริงก่อนยืนยัน</p>
+                                        @endif
+                                    @else
+                                        <input type="hidden" name="received_baht" value="0">
+                                    @endif
+                                    @error('received_baht')
+                                        <p id="amount-error" class="field-error" role="alert">{{ $message }}</p>
+                                    @enderror
+                                    <button class="payments-button" type="submit">ยืนยันชำระเงินและปิดรอบโต๊ะ</button>
+                                </form>
+                            </div>
+                        @else
+                            <p>รอบนี้ยังไม่มีออเดอร์ที่คิดเงินได้</p>
+                        @endif
                     </div>
                 </section>
             @elseif ($rounds->isNotEmpty())
@@ -92,6 +120,7 @@
                                 <th scope="col">รอบโต๊ะ</th>
                                 <th scope="col" class="workspace-number">ยอดสุทธิ (บาท)</th>
                                 <th scope="col" class="workspace-number">ส่วนลด (บาท)</th>
+                                <th scope="col">วิธีชำระเงิน</th>
                                 <th scope="col">ผู้ยืนยัน</th>
                                 <th scope="col">เวลายืนยัน</th>
                             </tr>
@@ -102,6 +131,7 @@
                                     <th scope="row">{{ $payment->tableSession->table->name }} · #{{ $payment->table_session_id }}</th>
                                     <td class="workspace-number">{{ App\Services\Payments\CheckoutQuote::baht($payment->net_satang) }}</td>
                                     <td class="workspace-number">{{ App\Services\Payments\CheckoutQuote::baht($payment->discount_satang) }}</td>
+                                    <td>{{ $payment->payment_method->label() }}</td>
                                     <td>{{ $payment->confirmer->name }}</td>
                                     <td><time datetime="{{ $payment->confirmed_at->toIso8601String() }}">{{ $payment->confirmed_at->tz('Asia/Bangkok')->format('d/m/Y H:i') }}</time></td>
                                 </tr>

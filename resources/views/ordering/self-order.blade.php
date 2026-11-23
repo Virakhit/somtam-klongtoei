@@ -9,7 +9,7 @@
     </x-slot:head>
 
     <main class="self-order" data-self-order data-category-first="{{ $categoryFirst ? 'true' : 'false' }}"
-        data-round="{{ $tableSession->id }}" data-orders-url="{{ $ordersUrl }}">
+        data-round="{{ $tableSession->id }}" data-attempt-scope="{{ $attemptScope }}" data-orders-url="{{ $ordersUrl }}">
         <header class="so-masthead">
             <div class="so-wrap so-masthead-inner">
                 <div class="so-identity">
@@ -47,6 +47,8 @@
                     </div>
                 @endif
 
+                @includeWhen(auth()->user()?->back_office_role === null, 'ordering.menu-highlights')
+
                 <div class="so-section-heading">
                     <div>
                         <button class="so-back" type="button" data-category="home" hidden>‹ หมวดอาหาร</button>
@@ -54,6 +56,8 @@
                     </div>
                     <button class="so-link" type="button" data-category="all" @if (! $categoryFirst) hidden @endif>ดูเมนูทั้งหมด</button>
                 </div>
+
+                @include('ordering.reviews.menu-link')
 
                 @if ($categoryFirst)
                     <div class="so-category-grid" data-categories>
@@ -90,7 +94,7 @@
 
             <section id="so-orders" data-panel="orders" aria-labelledby="so-orders-title" hidden>
                 <div class="so-section-heading">
-                    <h1 id="so-orders-title" tabindex="-1">ออเดอร์ของโต๊ะ</h1>
+                    <h1 id="so-orders-title" tabindex="-1">ออเดอร์ของคุณ</h1>
                     <button class="so-link" type="button" data-refresh>อัปเดตสถานะ</button>
                 </div>
                 <p class="so-error" role="status" data-history-error hidden></p>

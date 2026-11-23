@@ -19,7 +19,7 @@ const productError = find('[data-product-error]');
 const history = find('[data-history]');
 const historyError = find('[data-history-error]');
 const feedback = find('[data-feedback]');
-const storageKey = 'self-order-attempt:' + root.dataset.round;
+const storageKey = 'self-order-attempt:' + root.dataset.round + ':' + root.dataset.attemptScope;
 const money = new Intl.NumberFormat('th-TH', {
     style: 'currency', currency: 'THB', minimumFractionDigits: 0, maximumFractionDigits: 2,
 });
@@ -350,7 +350,7 @@ async function submitCart(event) {
             cartDialog.close();
             showView('orders');
             feedback.dataset.tone = 'error';
-            message(feedback, 'ตรวจรายการในหน้าออเดอร์ก่อนสั่งใหม่', true);
+            message(feedback, 'ยืนยันผลคำขอเดิมไม่ได้ กรุณาให้พนักงานตรวจออเดอร์ก่อนสั่งซ้ำ', true);
             return;
         }
 
