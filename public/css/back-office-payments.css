@@ -4,6 +4,7 @@
 }
 
 .payments-page h1 { font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.35; }
+.payments-page .workspace-heading h1 { font-size: clamp(1.65rem, 2.8vw, 2.2rem); }
 .payments-page h2 { margin: 0 0 10px; font-size: 1.15rem; }
 .payments-page h3 { margin: 0 0 8px; font-size: 1rem; }
 .payments-page--customer {
@@ -48,6 +49,8 @@
 .payments-round span { color: var(--muted); font-size: .85rem; }
 .payments-round:hover, .payments-round[aria-current] { background: var(--green-light); }
 .payments-round[aria-current] { border-color: var(--green); }
+.workspace-page .payments-round { min-height: 56px; }
+.workspace-page .payments-round[aria-current] { box-shadow: inset 3px 0 var(--green); }
 
 .payments-checkout {
     display: grid;
@@ -69,6 +72,13 @@
 
 .payments-totals dd { margin: 0; font-variant-numeric: tabular-nums; }
 .payments-totals__net { color: var(--green-dark); font-size: 1.2rem; font-weight: 800; }
+.workspace-page .payments-totals > .payments-totals__net {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--workspace-highlight);
+}
 .payments-confirm { display: grid; gap: 6px; margin-top: 16px; }
 .payments-confirm label { font-weight: 700; }
 .payments-confirm p { font-size: .9rem; }
@@ -91,6 +101,8 @@
 }
 
 .payments-button:hover { background: var(--green-dark); }
+.workspace-page .payments-button { border-color: var(--workspace-red); background: var(--workspace-red); }
+.workspace-page .payments-button:hover { background: var(--error); }
 
 .payments-qr-panel {
     padding: 12px;

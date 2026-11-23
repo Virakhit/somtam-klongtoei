@@ -130,6 +130,7 @@ svg {
 }
 
 .sign-in__wordmark {
+    overflow-wrap: anywhere;
     color: var(--login-green);
     font-size: clamp(1.35rem, 5.2vw, 2.35rem);
     font-weight: 800;

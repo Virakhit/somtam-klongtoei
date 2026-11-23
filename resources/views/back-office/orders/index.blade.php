@@ -5,8 +5,11 @@
     </x-slot:head>
 
     <div class="orders-page">
-        <header class="orders-heading">
-            <h1>ออเดอร์และ Mobile POS</h1>
+        <header class="workspace-heading orders-heading">
+            <div>
+                <h1>ออเดอร์และ Mobile POS</h1>
+                <p>เลือกรอบโต๊ะเพื่อรับออเดอร์ อัปเดตสถานะ หรือสั่งแทนลูกค้า</p>
+            </div>
         </header>
 
         <div class="orders-notice orders-notice--new" role="status"

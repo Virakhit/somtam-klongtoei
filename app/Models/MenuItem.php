@@ -25,6 +25,13 @@ class MenuItem extends Model
         return $this->hasMany(MenuOption::class)->orderBy('type')->orderBy('position')->orderBy('id');
     }
 
+    public function imageUrl(): ?string
+    {
+        return $this->image_path === null
+            ? null
+            : route('menu-images.show', ['filename' => basename($this->image_path)], absolute: false);
+    }
+
     #[Scope]
     protected function available(Builder $query): void
     {

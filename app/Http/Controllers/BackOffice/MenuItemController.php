@@ -9,7 +9,9 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class MenuItemController extends Controller
 {
@@ -38,10 +40,7 @@ class MenuItemController extends Controller
 
     public function store(SaveMenuItemRequest $request): RedirectResponse
     {
-        DB::transaction(function () use ($request) {
-            $item = MenuItem::create($request->itemAttributes());
-            $this->saveOptions($item, $request->optionAttributes());
-        }, 3);
+        $this->saveItem($request);
 
         return to_route('back-office.menu.index')->with('menu_status', 'เพิ่มเมนูแล้ว');
     }
@@ -53,11 +52,7 @@ class MenuItemController extends Controller
 
     public function update(SaveMenuItemRequest $request, MenuItem $menuItem): RedirectResponse
     {
-        DB::transaction(function () use ($request, $menuItem) {
-            $item = $this->lockItem($menuItem);
-            $item->update($request->itemAttributes());
-            $this->saveOptions($item, $request->optionAttributes());
-        }, 3);
+        $this->saveItem($request, $menuItem);
 
         return to_route('back-office.menu.index')->with('menu_status', 'บันทึกเมนูแล้ว');
     }
@@ -86,6 +81,39 @@ class MenuItemController extends Controller
         }, 3);
 
         return to_route('back-office.menu.index', ['status' => 'archived'])->with('menu_status', 'เก็บเมนูแล้ว');
+    }
+
+    private function saveItem(SaveMenuItemRequest $request, ?MenuItem $menuItem = null): void
+    {
+        $imagePath = $request->file('image')?->store('menu-images', 'local');
+        if ($imagePath === false) {
+            throw ValidationException::withMessages(['image' => 'บันทึกรูปเมนูไม่สำเร็จ กรุณาลองอีกครั้ง']);
+        }
+
+        try {
+            $previousImagePath = DB::transaction(function () use ($request, $menuItem, $imagePath) {
+                $item = $menuItem === null ? new MenuItem : $this->lockItem($menuItem);
+                $previousImagePath = $item->image_path;
+                $item->fill($request->itemAttributes());
+                if ($imagePath !== null) {
+                    $item->image_path = $imagePath;
+                }
+                $item->save();
+                $this->saveOptions($item, $request->optionAttributes());
+
+                return $previousImagePath;
+            }, 3);
+        } catch (Throwable $exception) {
+            if ($imagePath !== null) {
+                Storage::disk('local')->delete($imagePath);
+            }
+
+            throw $exception;
+        }
+
+        if ($imagePath !== null && $previousImagePath !== null) {
+            Storage::disk('local')->delete($previousImagePath);
+        }
     }
 
     private function lockItem(MenuItem $menuItem): MenuItem

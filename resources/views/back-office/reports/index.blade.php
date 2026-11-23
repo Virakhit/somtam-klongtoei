@@ -8,10 +8,13 @@
 
     <div class="reports-page">
         <header class="workspace-heading reports-heading">
-            <h1>รายงานยอดขาย</h1>
+            <div>
+                <h1>รายงานยอดขาย</h1>
+                <p>ดูยอดที่ยืนยันแล้วและเมนูขายดีตามช่วงวันที่</p>
+            </div>
             @if ($report !== null && ! $invalidRange)
                 <a class="reports-button reports-button--secondary" href="{{ route('back-office.reports.export', $dates) }}">
-                    ดาวน์โหลด CSV
+                    <x-back-office-icon name="download" /> ดาวน์โหลด CSV
                 </a>
             @endif
         </header>
@@ -46,12 +49,12 @@
 
             <section class="reports-metrics" aria-label="สรุปยอดขาย">
                 <div class="workspace-panel reports-panel">
-                    <h2>ยอดขายสุทธิ</h2>
+                    <h2><x-back-office-icon name="wallet" /> ยอดขายสุทธิ</h2>
                     <p class="reports-value">{{ $report->netBaht(groupThousands: true) }} <span>บาท</span></p>
                     <p class="reports-note">รวมยอดหลังหักส่วนลดจากรายการที่ยืนยันชำระแล้ว</p>
                 </div>
                 <div class="workspace-panel reports-panel">
-                    <h2>รอบที่ยืนยันชำระ</h2>
+                    <h2><x-back-office-icon name="receipt" /> รอบที่ยืนยันชำระ</h2>
                     <p class="reports-value">{{ number_format($report->confirmedSessions) }} <span>รอบโต๊ะ</span></p>
                 </div>
             </section>
@@ -69,12 +72,12 @@
                 @if ($report->menuItems === [])
                     <p class="reports-empty">ไม่มีรายการเมนูในช่วงวันที่เลือก</p>
                 @else
-                    <table class="reports-table" aria-labelledby="reports-popular" aria-describedby="reports-ranking">
+                    <table class="workspace-data-table reports-table" aria-labelledby="reports-popular" aria-describedby="reports-ranking">
                         <thead>
                             <tr>
                                 <th scope="col">อันดับ</th>
                                 <th scope="col">เมนู</th>
-                                <th scope="col">จำนวนที่ขาย</th>
+                                <th scope="col" class="workspace-number">จำนวนที่ขาย</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -82,7 +85,7 @@
                                 <tr>
                                     <td>{{ $index + 1 }}</td>
                                     <th scope="row">{{ $item['name'] }}</th>
-                                    <td>{{ number_format($item['quantity']) }}</td>
+                                    <td class="workspace-number">{{ number_format($item['quantity']) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

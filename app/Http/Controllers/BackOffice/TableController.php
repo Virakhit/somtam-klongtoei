@@ -16,11 +16,31 @@ use Illuminate\Validation\ValidationException;
 
 class TableController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $search = $request->query('q');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 80) : '';
+        $status = $request->query('status');
+        $status = in_array($status, ['available', 'open'], true) ? $status : '';
+
+        $tables = Table::query()->with('activeSession');
+
+        if ($search !== '') {
+            $pattern = strtr(mb_strtolower($search), ['!' => '!!', '%' => '!%', '_' => '!_']);
+            $tables->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", ['%'.$pattern.'%']);
+        }
+
+        match ($status) {
+            'available' => $tables->whereDoesntHave('activeSession'),
+            'open' => $tables->whereHas('activeSession'),
+            default => null,
+        };
+
         return view('back-office.tables.index', [
-            'tables' => Table::query()->with('activeSession')
-                ->orderBy('name')->paginate(24),
+            'tables' => $tables->orderBy('name')->paginate(24)
+                ->appends(array_filter(['q' => $search, 'status' => $status], fn ($value) => $value !== '')),
+            'search' => $search,
+            'status' => $status,
             'canAddTables' => Gate::any(['access-shop', 'access-admin']),
         ]);
     }

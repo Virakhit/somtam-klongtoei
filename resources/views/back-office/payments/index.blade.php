@@ -4,7 +4,12 @@
     </x-slot:head>
 
     <div class="payments-page">
-        <h1>คิดเงินและยืนยันยอดโอน</h1>
+        <header class="workspace-heading">
+            <div>
+                <h1>คิดเงินและยืนยันยอดโอน</h1>
+                <p>ตรวจยอดของรอบโต๊ะก่อนยืนยันและปิดรอบ</p>
+            </div>
+        </header>
 
         @if (session('payment_status'))
             <p class="payments-notice payments-notice--success" role="status">{{ session('payment_status') }}</p>
@@ -80,13 +85,13 @@
             @if ($recentPayments->isEmpty())
                 <p>ยังไม่มีรายการยืนยันยอด</p>
             @else
-                <div class="payments-records">
-                    <table aria-labelledby="payment-history-heading">
+                <div class="payments-records" tabindex="0" role="region" aria-labelledby="payment-history-heading">
+                    <table class="workspace-data-table" aria-labelledby="payment-history-heading">
                         <thead>
                             <tr>
                                 <th scope="col">รอบโต๊ะ</th>
-                                <th scope="col">ยอดสุทธิ (บาท)</th>
-                                <th scope="col">ส่วนลด (บาท)</th>
+                                <th scope="col" class="workspace-number">ยอดสุทธิ (บาท)</th>
+                                <th scope="col" class="workspace-number">ส่วนลด (บาท)</th>
                                 <th scope="col">ผู้ยืนยัน</th>
                                 <th scope="col">เวลายืนยัน</th>
                             </tr>
@@ -95,8 +100,8 @@
                             @foreach ($recentPayments as $payment)
                                 <tr>
                                     <th scope="row">{{ $payment->tableSession->table->name }} · #{{ $payment->table_session_id }}</th>
-                                    <td>{{ App\Services\Payments\CheckoutQuote::baht($payment->net_satang) }}</td>
-                                    <td>{{ App\Services\Payments\CheckoutQuote::baht($payment->discount_satang) }}</td>
+                                    <td class="workspace-number">{{ App\Services\Payments\CheckoutQuote::baht($payment->net_satang) }}</td>
+                                    <td class="workspace-number">{{ App\Services\Payments\CheckoutQuote::baht($payment->discount_satang) }}</td>
                                     <td>{{ $payment->confirmer->name }}</td>
                                     <td><time datetime="{{ $payment->confirmed_at->toIso8601String() }}">{{ $payment->confirmed_at->tz('Asia/Bangkok')->format('d/m/Y H:i') }}</time></td>
                                 </tr>

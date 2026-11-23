@@ -32,6 +32,7 @@ class BackOfficeMenuTest extends TestCase
 
         $this->actingAs($employee)->get(route('back-office.employee'))->assertOk()->assertSee($index);
         $this->get($index)->assertOk()->assertSee('ตำปู')->assertSee('55.00 บาท')
+            ->assertDontSee('id="menu-create-dialog"', false)
             ->assertDontSee(route('back-office.menu.create'))->assertDontSee(route('back-office.menu.edit', $menu));
         $this->get(route('back-office.menu.create'))->assertForbidden();
         $this->post(route('back-office.menu.store'), $this->menuInput())->assertForbidden();
@@ -95,6 +96,32 @@ class BackOfficeMenuTest extends TestCase
     public static function managerRoles(): array
     {
         return [[BackOfficeRole::Shop], [BackOfficeRole::Admin]];
+    }
+
+    public function test_create_modal_reopens_with_errors_and_input_after_invalid_submission(): void
+    {
+        $this->actingAs(User::factory()->create(['back_office_role' => BackOfficeRole::Shop]));
+        $index = route('back-office.menu.index', ['status' => 'available']);
+        $openDialog = '/<dialog id="menu-create-dialog"[^>]*\sopen\s*>/';
+        $page = $this->get($index)->assertOk()->assertSee('data-menu-create-open', false);
+        $this->assertDoesNotMatchRegularExpression($openDialog, $page->getContent());
+
+        $response = $this->from($index)->post(route('back-office.menu.store'), $this->menuInput([
+            '_menu_modal' => '1',
+            'price' => '0',
+        ]))->assertRedirect($index)->assertSessionHasErrors('price');
+
+        $cookie = config('session.cookie');
+        $page = $this->withCookie($cookie, $response->getCookie($cookie)->getValue())->get($index)
+            ->assertOk()->assertSeeInOrder([
+                'id="menu-create-dialog"',
+                'ราคาขายต้องมากกว่า 0 บาท',
+                'value="ตำไทย"',
+                'value="เพิ่มถั่ว"',
+                'value="เผ็ดน้อย"',
+            ], false);
+        $this->assertMatchesRegularExpression($openDialog, $page->getContent());
+        $this->assertDatabaseCount('menu_items', 0);
     }
 
     public function test_menu_validation_rejects_invalid_prices_duplicate_options_and_foreign_option_ids(): void

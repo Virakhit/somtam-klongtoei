@@ -1,3 +1,27 @@
+const createMenuTrigger = document.querySelector('[data-menu-create-open]');
+const createMenuDialog = document.querySelector('#menu-create-dialog');
+
+if (createMenuTrigger && typeof createMenuDialog?.showModal === 'function') {
+    createMenuTrigger.addEventListener('click', (event) => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+
+        event.preventDefault();
+        createMenuDialog.showModal();
+    });
+
+    createMenuDialog.querySelector('[data-menu-create-close]').addEventListener('click', (event) => {
+        event.preventDefault();
+        createMenuDialog.close();
+    });
+
+    createMenuDialog.addEventListener('close', () => createMenuTrigger.focus());
+
+    if (createMenuDialog.open) {
+        createMenuDialog.removeAttribute('open');
+        createMenuDialog.showModal();
+    }
+}
+
 for (const group of document.querySelectorAll('[data-menu-options]')) {
     const rows = group.querySelector('[data-option-rows]');
     const template = group.querySelector('[data-option-template]');

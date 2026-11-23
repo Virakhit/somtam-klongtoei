@@ -19,7 +19,7 @@
             <div class="workspace-sidebar__top">
                 <a class="workspace-identity" href="{{ route($role->dashboardRoute()) }}">
                     <img src="{{ asset('images/somtam-jim-jum-mark.webp') }}" alt="" width="46" height="46">
-                    <span><strong>{{ config('app.name') }}</strong><small>Back Office</small></span>
+                    <span><strong>{{ $shopProfile->displayName() }}</strong><small>Back Office</small></span>
                 </a>
                 <button class="workspace-menu" type="button" data-menu-toggle aria-label="เมนูหลังร้าน" aria-controls="workspace-navigation" aria-expanded="false" hidden>
                     <x-back-office-icon name="menu" />

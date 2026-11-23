@@ -3,7 +3,7 @@
         <header class="sign-in__heading">
             <div class="sign-in__brand">
                 <img src="{{ asset('images/somtam-jim-jum-mark.webp') }}" alt="" width="96" height="96">
-                <span class="sign-in__wordmark">{{ config('app.name') }}</span>
+                <span class="sign-in__wordmark">{{ $shopProfile->displayName() }}</span>
             </div>
             <h1 id="change-password-title">ตั้งรหัสผ่านใหม่</h1>
             <p id="password-instructions">ตั้งรหัสผ่านของคุณอย่างน้อย 12 ตัวอักษรก่อนเข้าใช้งาน</p>

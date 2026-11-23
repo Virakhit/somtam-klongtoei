@@ -68,11 +68,24 @@
             <rect x="3" y="5" width="18" height="16" rx="2" />
             <path d="M7 3v4m10-4v4M3 10h18" />
             @break
+        @case('settings')
+            <path d="M4 6h16M4 12h16M4 18h16" />
+            <path d="M8 3.5v5m8 1v5m-5 1v5" stroke-width="2.5" />
+            @break
         @case('chevron')
             <path d="m6 9 6 6 6-6" />
             @break
         @case('arrow-right')
             <path d="M4 12h15m-6-5 5 5-5 5" />
+            @break
+        @case('plus')
+            <path d="M12 5v14M5 12h14" />
+            @break
+        @case('qr')
+            <path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h3v3h3v3m-6 0h.01M21 15h.01" />
+            @break
+        @case('download')
+            <path d="M12 3v12m-4-4 4 4 4-4m-12 6v4h16v-4" />
             @break
         @case('menu')
             <path d="M4 6h16M4 12h16M4 18h16" />

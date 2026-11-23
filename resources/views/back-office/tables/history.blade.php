@@ -12,8 +12,8 @@
         @if ($sessions->isEmpty())
             <p class="workspace-empty">โต๊ะนี้ยังไม่มีประวัติรอบ</p>
         @else
-            <div class="workspace-table-scroll">
-                <table class="workspace-records table-module-records">
+            <div class="workspace-table-scroll" tabindex="0" role="region" aria-label="ตารางประวัติรอบ">
+                <table class="workspace-data-table table-module-records">
                     <thead>
                         <tr>
                             <th scope="col">รอบ</th>

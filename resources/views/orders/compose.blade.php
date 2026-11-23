@@ -12,7 +12,7 @@
                 @else
                     <div class="orders-brand">
                         <img src="{{ asset('images/somtam-jim-jum-mark.webp') }}" alt="" width="44" height="44">
-                        <strong>{{ config('app.name') }}</strong>
+                        <strong>{{ $shopProfile->displayName() }}</strong>
                     </div>
                 @endif
                 <h1>{{ $title }}</h1>
@@ -115,5 +115,25 @@
                 </template>
             @endif
         </div>
+
+        @if (! $returnUrl && ($shopProfile->phone || $shopProfile->address || $shopProfile->opening_hours))
+            <details class="orders-shop-info">
+                <summary>ข้อมูลร้าน</summary>
+                <dl>
+                    @if ($shopProfile->phone)
+                        <dt>เบอร์โทรร้าน</dt>
+                        <dd><a href="{{ $shopProfile->phoneUri() }}">{{ $shopProfile->phone }}</a></dd>
+                    @endif
+                    @if ($shopProfile->address)
+                        <dt>ที่อยู่ร้าน</dt>
+                        <dd>{{ $shopProfile->address }}</dd>
+                    @endif
+                    @if ($shopProfile->opening_hours)
+                        <dt>เวลาเปิดบริการ</dt>
+                        <dd>{{ $shopProfile->opening_hours }}</dd>
+                    @endif
+                </dl>
+            </details>
+        @endif
     </div>
 </x-dynamic-component>

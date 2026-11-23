@@ -1,6 +1,14 @@
-.reviews-page { width: min(100%, 860px); }
+.reviews-page { display: grid; gap: var(--workspace-gap); }
 
-.reviews-page .reviews-back,
+.reviews-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr));
+    align-items: start;
+    gap: var(--workspace-gap);
+}
+
+.reviews-empty { grid-column: 1 / -1; }
+
 .reviews-pages a {
     display: inline-flex;
     align-items: center;
@@ -24,7 +32,7 @@
     padding: 4px 11px;
     border-radius: 999px;
     color: var(--ink);
-    background: var(--yellow);
+    background: #f9efd3;
     font-weight: 750;
 }
 

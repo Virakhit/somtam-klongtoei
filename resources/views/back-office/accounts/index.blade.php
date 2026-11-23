@@ -8,7 +8,10 @@
     </x-slot:head>
 
     <div class="workspace-heading">
-        <h1>{{ $title }}</h1>
+        <div>
+            <h1>{{ $title }}</h1>
+            <p>ค้นหาบัญชี ตรวจสิทธิ์ และจัดการสถานะการใช้งาน</p>
+        </div>
     </div>
 
     <section class="workspace-panel accounts-panel" aria-labelledby="account-list">
@@ -53,7 +56,7 @@
             <p class="workspace-empty">ไม่พบบัญชีตามรายการที่ค้นหา</p>
         @else
             <div class="workspace-table-scroll" role="region" aria-labelledby="account-list" tabindex="0">
-                <table class="workspace-records workspace-records--accounts accounts-table">
+                <table class="workspace-data-table accounts-table">
                     <thead>
                         <tr>
                             <th scope="col">บัญชี</th>

@@ -5,7 +5,7 @@
 
     <main class="table-order-context">
         <img src="{{ asset('images/somtam-jim-jum-mark.webp') }}" alt="" width="54" height="54">
-        <strong>{{ config('app.name') }}</strong>
+        <strong>{{ $shopProfile->displayName() }}</strong>
         @if ($tableSession)
             <h1>{{ $tableSession->table->name }}</h1>
             <p>หน้าสั่งอาหารยังไม่พร้อมใช้งาน กรุณาสั่งกับพนักงาน</p>

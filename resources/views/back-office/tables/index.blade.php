@@ -1,55 +1,86 @@
-<x-back-office-workspace title="โต๊ะและ QR">
+<x-back-office-workspace title="จัดการโต๊ะ">
     <x-slot:head>
         <link rel="stylesheet" href="{{ asset('css/back-office-tables.css') }}">
+        @if ($canAddTables)
+            <script src="{{ asset('js/back-office-tables.js') }}" defer></script>
+        @endif
     </x-slot:head>
 
     <div class="workspace-heading">
         <div>
-            <h1>โต๊ะและ QR</h1>
-            <p>เปิดรอบเมื่อรับลูกค้า แล้วให้ลูกค้าสแกน QR เพื่อสั่งอาหาร</p>
+            <h1>จัดการโต๊ะ</h1>
+            <p>ดูสถานะโต๊ะ เปิดรอบ และแสดง QR สำหรับสั่งอาหาร</p>
         </div>
+    </div>
+
+    <div class="table-management-heading">
+        <h2>{{ config('app.name') }}</h2>
+        <a class="table-module-button" href="{{ request()->fullUrlWithoutQuery('add') }}">รีเฟรชรายการ</a>
     </div>
 
     @if (session('status'))
         <p class="table-module-notice" role="status">{{ session('status') }}</p>
     @endif
 
-    <section class="workspace-panel" aria-labelledby="tables-heading">
-        <header class="workspace-panel__header">
-            <h2 id="tables-heading">สถานะโต๊ะ</h2>
-            <span class="workspace-panel__meta">{{ $tables->total() }} โต๊ะ</span>
+    <section class="table-management-panel" aria-labelledby="tables-heading">
+        <header class="table-management-toolbar">
+            <h3 id="tables-heading">โต๊ะ <span>({{ $tables->total() }})</span></h3>
+            <form class="table-management-filters" method="get" action="{{ route('back-office.tables.index') }}">
+                <label class="workspace-visually-hidden" for="table-search">ค้นหาชื่อโต๊ะ</label>
+                <input id="table-search" name="q" type="search" value="{{ $search }}" maxlength="80" placeholder="ค้นหาชื่อโต๊ะ">
+                <label class="workspace-visually-hidden" for="table-status">กรองสถานะโต๊ะ</label>
+                <select id="table-status" name="status">
+                    <option value="">ทุกสถานะ</option>
+                    <option value="available" @selected($status === 'available')>ว่าง</option>
+                    <option value="open" @selected($status === 'open')>เปิดรอบอยู่</option>
+                </select>
+                <button type="submit" class="table-module-button">ค้นหา</button>
+                @if ($search !== '' || $status !== '')
+                    <a class="table-module-link" href="{{ route('back-office.tables.index') }}">ล้างตัวกรอง</a>
+                @endif
+            </form>
+            @if ($canAddTables)
+                <a class="table-module-button table-module-button--primary" href="{{ request()->fullUrlWithQuery(['add' => '1']) }}"
+                    aria-haspopup="dialog" data-add-table-open>เพิ่มโต๊ะ</a>
+            @endif
         </header>
 
         @if ($tables->isEmpty())
-            <p class="workspace-empty">ยังไม่มีโต๊ะในระบบ</p>
+            <p class="table-management-empty">
+                {{ $search !== '' || $status !== '' ? 'ไม่พบโต๊ะที่ตรงกับตัวกรอง' : 'ยังไม่มีโต๊ะในระบบ' }}
+            </p>
         @else
-            <ul class="table-module-grid">
+            <ul class="table-management-grid" role="list">
                 @foreach ($tables as $table)
                     @php($activeSession = $table->activeSession)
-                    <li class="table-module-card">
-                        <div class="table-module-card__heading">
-                            <h3><x-back-office-icon name="table" /> {{ $table->name }}</h3>
+                    <li class="table-management-card" @if ($activeSession) data-open @endif>
+                        <div class="table-management-card__status">
+                            <span class="table-management-card__icon"><x-back-office-icon name="table" /></span>
                             @if ($activeSession)
                                 <span class="workspace-pill workspace-pill--pink">เปิดรอบอยู่</span>
                             @else
                                 <span class="workspace-pill workspace-pill--shop">ว่าง</span>
                             @endif
                         </div>
-
+                        <h4>{{ $table->name }}</h4>
                         @if ($activeSession)
-                            <p>รอบ #{{ $activeSession->id }} · เปิด {{ $activeSession->opened_at->tz('Asia/Bangkok')->format('d/m/Y H:i') }} น.</p>
+                            <p class="table-management-card__session">
+                                รอบ #{{ $activeSession->id }} ·
+                                <time datetime="{{ $activeSession->opened_at->toIso8601String() }}">{{ $activeSession->opened_at->tz('Asia/Bangkok')->format('d/m/Y H:i') }} น.</time>
+                            </p>
                         @endif
-
-                        <div class="table-module-actions">
+                        <div class="table-management-actions">
                             @if ($activeSession)
-                                <a class="table-module-button" href="{{ route('back-office.tables.sessions.qr', $activeSession) }}">แสดง QR</a>
+                                <a class="table-module-button" href="{{ route('back-office.tables.sessions.qr', $activeSession) }}"
+                                    aria-label="แสดง QR สำหรับ {{ $table->name }}">แสดง QR</a>
                             @else
                                 <form method="post" action="{{ route('back-office.tables.sessions.store', $table) }}">
                                     @csrf
-                                    <button type="submit" class="table-module-button">เปิดรอบโต๊ะ</button>
+                                    <button type="submit" class="table-module-button" aria-label="เปิดรอบโต๊ะ {{ $table->name }}">เปิดรอบโต๊ะ</button>
                                 </form>
                             @endif
-                            <a class="table-module-link" href="{{ route('back-office.tables.history', $table) }}">ประวัติรอบ</a>
+                            <a class="table-module-link" href="{{ route('back-office.tables.history', $table) }}"
+                                aria-label="ประวัติรอบของ {{ $table->name }}">ประวัติรอบ</a>
                         </div>
                     </li>
                 @endforeach
@@ -60,22 +91,27 @@
     </section>
 
     @if ($canAddTables)
-        <section class="workspace-panel" aria-labelledby="add-table-heading">
-            <header class="workspace-panel__header">
-                <h2 id="add-table-heading">เพิ่มโต๊ะ</h2>
-            </header>
-            <form class="table-module-form" method="post" action="{{ route('back-office.tables.store') }}">
+        <dialog class="table-management-drawer" aria-labelledby="add-table-heading" data-add-table-drawer
+            @if ($errors->has('name') || request()->query('add') === '1') open @endif>
+            <form method="post" action="{{ route('back-office.tables.store') }}">
                 @csrf
-                <label for="table-name">ชื่อโต๊ะ</label>
-                <div class="table-module-actions">
-                    <input id="table-name" name="name" type="text" value="{{ old('name') }}" maxlength="80" required
+                <header>
+                    <h2 id="add-table-heading">เพิ่มโต๊ะ</h2>
+                    <a class="table-module-link" href="{{ request()->fullUrlWithoutQuery('add') }}" data-add-table-close>ปิด</a>
+                </header>
+                <div class="table-management-drawer__body">
+                    <label for="table-name">ชื่อโต๊ะ</label>
+                    <input id="table-name" name="name" type="text" value="{{ is_string(old('name')) ? old('name') : '' }}" maxlength="80" required autofocus
                         @error('name') aria-invalid="true" aria-describedby="table-name-error" @enderror>
-                    <button type="submit" class="table-module-button">เพิ่มโต๊ะ</button>
+                    @error('name')
+                        <p id="table-name-error" class="table-module-error" role="alert">{{ $message }}</p>
+                    @enderror
                 </div>
-                @error('name')
-                    <p id="table-name-error" class="table-module-error">{{ $message }}</p>
-                @enderror
+                <footer>
+                    <a class="table-module-button" href="{{ request()->fullUrlWithoutQuery('add') }}" data-add-table-close>ยกเลิก</a>
+                    <button type="submit" class="table-module-button table-module-button--primary">บันทึกโต๊ะ</button>
+                </footer>
             </form>
-        </section>
+        </dialog>
     @endif
 </x-back-office-workspace>

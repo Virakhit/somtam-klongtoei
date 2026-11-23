@@ -9,15 +9,8 @@
             <p class="menu-notice menu-notice--success" role="status">{{ session('menu_status') }}</p>
         @endif
 
-        @if ($errors->any())
-            <div class="menu-notice menu-notice--error" role="alert">
-                <strong>ตรวจสอบข้อมูลก่อนบันทึก</strong>
-                <ul>
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
+        @if ($errors->any() && ! ($showCreateModal ?? false))
+            @include('back-office.menu.errors')
         @endif
 
         @yield('menu-content')

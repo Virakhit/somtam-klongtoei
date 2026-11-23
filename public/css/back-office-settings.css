@@ -1,0 +1,26 @@
+.shop-settings-panel, .shop-settings-notice { max-width: 42rem; }
+.shop-settings-panel { padding: clamp(16px, 3vw, 24px); }
+.shop-settings-panel .workspace-panel__header { margin-bottom: 16px; }
+.shop-settings-form, .shop-settings-field { display: grid; }
+.shop-settings-form { gap: 16px; }
+.shop-settings-field { gap: 5px; }
+.shop-settings-field label { font-size: .9rem; font-weight: 700; }
+.shop-settings-field label span { color: var(--workspace-muted); font-weight: 400; }
+
+.shop-settings-field :is(input, textarea) {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 11px;
+    border: 1px solid var(--workspace-line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--workspace-ink);
+    font: inherit;
+}
+
+.shop-settings-field textarea { resize: vertical; }
+.shop-settings-field [aria-invalid="true"] { border-color: var(--error); }
+.shop-settings-error { color: var(--error); font-size: .86rem; }
+.shop-settings-save { border: 1px solid var(--green); background: var(--green); color: white; padding-inline: 16px; }
+.shop-settings-save:hover { border-color: var(--green-dark); background: var(--green-dark); }
+.shop-settings-notice { padding: 10px 14px; border-radius: 8px; background: var(--green-light); color: var(--green-dark); }

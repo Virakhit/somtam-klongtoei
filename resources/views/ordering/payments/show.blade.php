@@ -35,7 +35,7 @@
 
         <section class="payments-card payments-qr-panel" aria-labelledby="customer-qr-heading">
             <h2 id="customer-qr-heading">QR ชำระเงิน</h2>
-            <p>{{ config('app.name') }}</p>
+            <p>{{ $shopProfile->displayName() }}</p>
             <x-payment-qr :quote="$quote" :qr-url="$qrUrl" />
             @if ($quote->orderCount > 0 && $quote->netSatang() > 0 && $qrUrl)
                 <p class="payments-transfer-note">โอนแล้วแจ้งพนักงานเพื่อตรวจสอบและปิดรอบโต๊ะ</p>

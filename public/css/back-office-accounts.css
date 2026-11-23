@@ -49,12 +49,13 @@
 }
 
 .accounts-button:hover { background: var(--green-light); }
-.accounts-button--primary { border-color: var(--green); background: var(--green); color: white; }
-.accounts-button--primary:hover { background: var(--green-dark); }
+.accounts-button--primary { border-color: var(--workspace-red); background: var(--workspace-red); color: white; }
+.accounts-button--primary:hover { background: var(--error); }
 .accounts-button--danger { border-color: var(--workspace-red); background: var(--workspace-red); color: white; }
 .accounts-button--danger:hover { background: var(--error); }
 .accounts-table { min-width: 480px; }
 .accounts-table td:first-child { overflow-wrap: anywhere; }
+.accounts-table td:first-child small { display: block; color: var(--workspace-muted); }
 .accounts-table td:last-child { text-align: end; }
 .accounts-pagination { justify-content: end; align-items: center; margin-top: 14px; }
 .accounts-pagination span, .accounts-muted { color: var(--workspace-muted); font-size: .86rem; }
