@@ -1,0 +1,38 @@
+for (const group of document.querySelectorAll('[data-menu-options]')) {
+    const rows = group.querySelector('[data-option-rows]');
+    const template = group.querySelector('[data-option-template]');
+    const add = group.querySelector('[data-add-option]');
+    const field = group.dataset.menuOptions;
+
+    function refreshRows() {
+        const current = [...rows.children];
+        for (const [index, row] of current.entries()) {
+            for (const input of row.querySelectorAll('[data-field]')) {
+                input.name = `${field}[${index}][${input.dataset.field}]`;
+            }
+            row.querySelector('[data-remove-option]').hidden = false;
+        }
+        add.disabled = current.length >= Number(group.dataset.limit);
+    }
+
+    add.hidden = false;
+    refreshRows();
+
+    add.addEventListener('click', () => {
+        const row = template.content.firstElementChild.cloneNode(true);
+        rows.append(row);
+        refreshRows();
+        row.querySelector('[data-field="name"]').focus();
+    });
+
+    rows.addEventListener('click', (event) => {
+        const remove = event.target.closest('[data-remove-option]');
+        if (!remove) return;
+
+        const row = remove.closest('[data-option-row]');
+        const sibling = row.nextElementSibling ?? row.previousElementSibling;
+        row.remove();
+        refreshRows();
+        (sibling?.querySelector('[data-field="name"]') ?? add).focus();
+    });
+}

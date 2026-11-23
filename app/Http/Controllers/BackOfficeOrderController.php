@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\OrderStatus;
+use App\Models\Order;
+use App\Models\TableSession;
+use App\Services\MenuCatalog;
+use App\Services\OrderService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class BackOfficeOrderController extends Controller
+{
+    public function index(Request $request, OrderService $orders): View
+    {
+        $rounds = TableSession::query()->with('table')->orderByDesc('id');
+        $sessionId = $request->integer('table_session_id');
+        $session = $sessionId
+            ? (clone $rounds)->findOrFail($sessionId)
+            : ((clone $rounds)->open()->first() ?? (clone $rounds)->first());
+
+        return view('back-office.orders.index', [
+            'rounds' => $rounds->paginate(12, pageName: 'rounds_page')->withQueryString(),
+            'selectedRound' => $session,
+            'orders' => $session === null ? null : Order::query()
+                ->where('table_session_id', $session->id)
+                ->with('items')
+                ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [OrderStatus::Pending->value])
+                ->orderByDesc('id')
+                ->paginate(15, pageName: 'orders_page')->withQueryString(),
+            'subtotalSatang' => $session === null ? 0 : $orders->subtotalSatang($session->id),
+            'notification' => $this->pendingSummary(),
+        ]);
+    }
+
+    public function notifications(): JsonResponse
+    {
+        return response()->json($this->pendingSummary(), headers: ['Cache-Control' => 'private, no-store']);
+    }
+
+    public function create(TableSession $tableSession, MenuCatalog $catalog): View
+    {
+        abort_if($tableSession->closed_at !== null, 409, 'รอบโต๊ะนี้ปิดแล้ว');
+
+        return view('orders.compose', [
+            'title' => 'Mobile POS',
+            'tableSession' => $tableSession->load('table'),
+            'menu' => $catalog->available()->orderBy('name')->orderBy('id')->get(),
+            'requestId' => (string) Str::uuid(),
+            'submitUrl' => route('back-office.orders.store', $tableSession),
+            'returnUrl' => route('back-office.orders.index', ['table_session_id' => $tableSession->id]),
+        ]);
+    }
+
+    public function store(Request $request, TableSession $tableSession, OrderService $orders): JsonResponse|RedirectResponse
+    {
+        $result = $orders->placeForStaff($tableSession, $request->user(), $request->all());
+        $order = $result['order'];
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'id' => $order->id,
+                'total_satang' => $order->total_satang,
+                'replayed' => $result['replayed'],
+            ], $result['replayed'] ? 200 : 201);
+        }
+
+        return to_route('back-office.orders.index', ['table_session_id' => $tableSession->id])
+            ->with('order_notice', 'ส่งออเดอร์ #'.$order->id.' แล้ว');
+    }
+
+    public function update(Request $request, Order $order, OrderService $orders): RedirectResponse
+    {
+        $request->validate([
+            'status' => ['required', Rule::enum(OrderStatus::class)->except([OrderStatus::Pending, OrderStatus::Cancelled])],
+        ]);
+
+        $target = OrderStatus::from($request->input('status'));
+        $orders->advance($order, $target);
+
+        return to_route('back-office.orders.index', ['table_session_id' => $order->table_session_id])
+            ->with('order_notice', 'ออเดอร์ #'.$order->id.' '.$target->label());
+    }
+
+    public function cancel(Request $request, Order $order, OrderService $orders): RedirectResponse
+    {
+        $orders->cancel($order, $request->user());
+
+        return to_route('back-office.orders.index', ['table_session_id' => $order->table_session_id])
+            ->with('order_notice', 'ยกเลิกออเดอร์ #'.$order->id.' แล้ว');
+    }
+
+    /** @return array{count: int, latest_url: ?string} */
+    private function pendingSummary(): array
+    {
+        $pending = Order::query()->where('status', OrderStatus::Pending->value)
+            ->whereHas('tableSession', fn ($query) => $query->open());
+        $count = (clone $pending)->count();
+        $latest = $count === 0 ? null : $pending->latest('id')->first(['id', 'table_session_id']);
+
+        return [
+            'count' => $count,
+            'latest_url' => $latest === null ? null : route('back-office.orders.index', [
+                'table_session_id' => $latest->table_session_id,
+                'new_order' => $latest->id,
+            ]).'#order-'.$latest->id,
+        ];
+    }
+}

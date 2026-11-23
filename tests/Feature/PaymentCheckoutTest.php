@@ -1,0 +1,248 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\BackOfficeRole;
+use App\Enums\PromotionDiscountType;
+use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\Promotion;
+use App\Models\Table;
+use App\Models\TableSession;
+use App\Models\User;
+use App\Services\OrderService;
+use App\Services\TableSessionService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class PaymentCheckoutTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_only_back_office_roles_can_view_and_confirm_payments(): void
+    {
+        $session = $this->openTable('โต๊ะสิทธิ์');
+        $index = route('back-office.payments.index');
+        $confirm = route('back-office.payments.confirm', $session);
+
+        $this->get($index)->assertRedirect(route('login'));
+        $this->post($confirm)->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->create())->get($index)->assertForbidden();
+        $this->post($confirm)->assertForbidden();
+
+        foreach (BackOfficeRole::cases() as $role) {
+            $this->actingAs(User::factory()->create(['back_office_role' => $role]))->get($index)->assertOk();
+            $this->post($confirm)->assertSessionHasErrors(['checkout', 'received_baht']);
+        }
+
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_staff_confirmation_saves_evidence_closes_the_round_and_cannot_confirm_twice(): void
+    {
+        $this->travelTo(now()->setDate(2026, 11, 23)->setTime(10, 15, 0));
+        $session = $this->openTable('โต๊ะหน้าครัว');
+        $token = $session->qr_token;
+        $employee = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
+        $shop = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
+        $this->order($session, 7555);
+        $cancelled = $this->order($session, 9000);
+        app(OrderService::class)->cancel($cancelled, $shop);
+        $this->order($this->openTable('โต๊ะอื่น'), 9900);
+
+        $page = $this->actingAs($employee)->get($this->index($session))
+            ->assertOk()->assertSee('75.55 บาท')->assertDontSee('165.55 บาท')->assertDontSee('99.00 บาท');
+        $input = ['quote_version' => $page->viewData('quote')->version(), 'received_baht' => '75.55'];
+        $this->assertDatabaseCount('payments', 0);
+
+        $this->post(route('back-office.payments.confirm', $session), $input + ['confirmed_by' => $shop->id, 'net_satang' => 1])
+            ->assertRedirect($this->index($session))->assertSessionHasNoErrors();
+
+        $timestamp = now()->toDateTimeString();
+        $this->assertDatabaseHas('payments', [
+            'table_session_id' => $session->id,
+            'net_satang' => 7555,
+            'discount_satang' => 0,
+            'confirmed_by' => $employee->id,
+            'confirmed_at' => $timestamp,
+        ]);
+        $this->assertDatabaseHas('table_sessions', ['id' => $session->id, 'closed_at' => $timestamp]);
+        $this->assertNull($session->table->activeSession()->first());
+        $this->get(route('ordering.payments.show', $token))->assertNotFound();
+        $this->get($this->index($session))->assertOk()->assertSee('23/11/2026 17:15')->assertSee($employee->name);
+
+        $next = app(TableSessionService::class)->open($session->table);
+        $this->assertNotSame($session->id, $next->id);
+        $this->get(route('ordering.payments.show', $next->qr_token))->assertOk()->assertDontSee('75.55');
+        $this->post(route('back-office.payments.confirm', $session), $input)->assertSessionHasErrors('checkout');
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseHas('table_sessions', ['id' => $next->id, 'closed_at' => null]);
+    }
+
+    public function test_stale_or_mismatched_amount_displays_current_total_without_closing_the_round(): void
+    {
+        $session = $this->openTable('โต๊ะเปลี่ยนยอด');
+        $admin = User::factory()->create(['back_office_role' => BackOfficeRole::Admin]);
+        $this->order($session, 10050);
+        $cancelled = $this->order($session, 5000);
+        $old = $this->actingAs($admin)->get($this->index($session))->assertSee('150.50 บาท')->viewData('quote');
+
+        app(OrderService::class)->cancel($cancelled, $admin);
+        $confirm = route('back-office.payments.confirm', $session);
+        $redirect = $this->post($confirm, ['quote_version' => $old->version(), 'received_baht' => '100.50'])
+            ->assertRedirect($this->index($session))->assertSessionHasErrors('checkout');
+        $sessionCookie = $redirect->getCookie(config('session.cookie'));
+        $new = $this->withCookie($sessionCookie->getName(), $sessionCookie->getValue())
+            ->get($this->index($session))->assertSee('ยอดของรอบนี้เปลี่ยนแล้ว')->assertSee('100.50 บาท')->viewData('quote');
+
+        $this->post($confirm, ['quote_version' => $new->version(), 'received_baht' => '100.49'])
+            ->assertSessionHasErrors('received_baht');
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseHas('table_sessions', ['id' => $session->id, 'closed_at' => null]);
+
+        $this->post($confirm, ['quote_version' => $new->version(), 'received_baht' => '100.5'])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('payments', ['table_session_id' => $session->id, 'net_satang' => 10050]);
+    }
+
+    public function test_failure_to_close_the_table_rolls_back_payment_evidence(): void
+    {
+        $session = $this->openTable('โต๊ะทดสอบการย้อนกลับ');
+        $this->order($session, 6000);
+        $shop = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
+        $quote = $this->actingAs($shop)->get($this->index($session))->viewData('quote');
+
+        $this->mock(TableSessionService::class, function ($mock) use ($session): void {
+            $mock->shouldReceive('closeAfterPayment')->once()->with($session->id, \Mockery::any())
+                ->andReturnUsing(function (): never {
+                    $this->assertDatabaseCount('payments', 1);
+                    throw ValidationException::withMessages(['checkout' => 'ปิดรอบไม่สำเร็จ']);
+                });
+        });
+
+        $this->post(route('back-office.payments.confirm', $session), ['quote_version' => $quote->version(), 'received_baht' => '60'])
+            ->assertSessionHasErrors('checkout');
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseHas('table_sessions', ['id' => $session->id, 'closed_at' => null]);
+    }
+
+    public function test_customer_checkout_uses_only_the_current_qr_token_and_handles_an_unset_qr(): void
+    {
+        config(['payments.qr_image_path' => null]);
+        $session = $this->openTable('โต๊ะหน้าร้าน');
+        $other = $this->openTable('โต๊ะริมหน้าต่าง');
+        $this->order($session, 7900);
+        $this->order($other, 13800);
+
+        $this->get(route('ordering.payments.show', ['token' => $session->qr_token, 'session' => $other->id]))
+            ->assertOk()->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('โต๊ะหน้าร้าน')->assertSee('79.00 บาท')->assertSee('ร้านยังไม่ได้ตั้ง QR ชำระเงิน')
+            ->assertDontSee('โต๊ะริมหน้าต่าง')->assertDontSee('138.00 บาท')->assertDontSee($other->qr_token);
+        $this->get(route('ordering.payments.show', (string) $other->id))->assertNotFound();
+        $this->post(route('ordering.payments.promotion', str_repeat('a', 64)), ['promotion_id' => null])->assertNotFound();
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_configured_static_qr_is_rendered_as_a_local_image(): void
+    {
+        $directory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'payment-image-'.Str::uuid();
+        mkdir($directory);
+        $image = $directory.DIRECTORY_SEPARATOR.'checkout.png';
+
+        try {
+            file_put_contents($image, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg=='));
+            $this->app->usePublicPath($directory);
+            config(['payments.qr_image_path' => 'checkout.png']);
+
+            $session = $this->openTable('โต๊ะ QR');
+            $this->order($session, 12500);
+            $this->get(route('ordering.payments.show', $session->qr_token))
+                ->assertOk()->assertSee('src="/checkout.png"', false)->assertSee('125.00 บาทในแอปธนาคาร');
+        } finally {
+            if (is_file($image)) {
+                unlink($image);
+            }
+            rmdir($directory);
+        }
+    }
+
+    public function test_customer_promotion_changes_only_its_round_and_the_discount_is_confirmed(): void
+    {
+        $session = $this->openTable('โต๊ะมีโปร');
+        $other = $this->openTable('โต๊ะไม่มีโปร');
+        $this->order($session, 15000);
+        $this->order($other, 10000);
+        $promotion = $this->promotion('ลดสิบบาท');
+        $customerUrl = route('ordering.payments.show', $session->qr_token);
+
+        $this->post(route('ordering.payments.promotion', $session->qr_token), ['promotion_id' => $promotion->id, 'table_session_id' => $other->id])
+            ->assertRedirect($customerUrl)->assertStatus(303);
+        $this->get($customerUrl)->assertOk()->assertSee('140.00 บาท');
+        $this->get(route('ordering.payments.show', $other->qr_token))->assertOk()->assertSee('100.00 บาท')->assertDontSee('90.00 บาท');
+        $this->assertDatabaseCount('payments', 0);
+
+        $staff = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
+        $quote = $this->actingAs($staff)->get($this->index($session))->assertSee('140.00 บาท')->viewData('quote');
+        $this->post(route('back-office.payments.confirm', $session), ['quote_version' => $quote->version(), 'received_baht' => '140.00'])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('payments', ['table_session_id' => $session->id, 'net_satang' => 14000, 'discount_satang' => 1000]);
+        $this->assertDatabaseMissing('payment_checkout_promotions', ['table_session_id' => $other->id]);
+    }
+
+    public function test_promotion_expiry_requires_staff_to_review_the_new_total(): void
+    {
+        $session = $this->openTable('โต๊ะโปรหมดอายุ');
+        $this->order($session, 15000);
+        $promotion = $this->promotion('ลดเฉพาะช่วงนี้');
+        $this->post(route('ordering.payments.promotion', $session->qr_token), ['promotion_id' => $promotion->id])->assertSessionHasNoErrors();
+
+        $shop = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
+        $quote = $this->actingAs($shop)->get($this->index($session))->assertSee('140.00 บาท')->viewData('quote');
+
+        $this->travel(2)->hours();
+        $this->post(route('back-office.payments.confirm', $session), ['quote_version' => $quote->version(), 'received_baht' => '140'])
+            ->assertSessionHasErrors('checkout');
+        $this->get($this->index($session))->assertOk()->assertSee('150.00 บาท')->assertDontSee('140.00 บาท');
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseHas('table_sessions', ['id' => $session->id, 'closed_at' => null]);
+    }
+
+    private function index(TableSession $session): string
+    {
+        return route('back-office.payments.index', ['session' => $session->id]);
+    }
+
+    private function openTable(string $name): TableSession
+    {
+        return app(TableSessionService::class)->open(Table::create(['name' => $name]));
+    }
+
+    private function order(TableSession $session, int $satang): Order
+    {
+        $menu = MenuItem::create(['name' => 'ส้มตำไทย', 'price_satang' => $satang, 'is_available' => true]);
+
+        return app(OrderService::class)->placeFromQr($session->qr_token, [
+            'request_id' => (string) Str::uuid(),
+            'items' => [['menu_item_id' => $menu->id, 'quantity' => 1]],
+        ])['order'];
+    }
+
+    private function promotion(string $name): Promotion
+    {
+        $promotion = new Promotion([
+            'name' => $name,
+            'starts_at' => now()->subHour(),
+            'ends_at' => now()->addHour(),
+            'minimum_subtotal_satang' => 10000,
+            'discount_type' => PromotionDiscountType::Fixed,
+            'discount_value' => 1000,
+        ]);
+        $promotion->is_active = true;
+        $promotion->save();
+
+        return $promotion;
+    }
+}

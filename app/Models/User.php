@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\BackOfficeRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -25,8 +25,15 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
+            'back_office_role' => BackOfficeRole::class,
+            'back_office_suspended_at' => 'datetime',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function isBackOfficeSuspended(): bool
+    {
+        return $this->back_office_suspended_at !== null;
     }
 }

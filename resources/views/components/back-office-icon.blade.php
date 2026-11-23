@@ -1,0 +1,84 @@
+@props(['name'])
+
+<svg {{ $attributes }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    @switch($name)
+        @case('mortar')
+            <path d="M8 18h8l1 2H7l1-2ZM3 10h18l-1.8 4.8a4.8 4.8 0 0 1-4.5 3.2H9.3a4.8 4.8 0 0 1-4.5-3.2L3 10ZM13 10l4.6-6.7a1.7 1.7 0 1 1 2.8 2L17 10"/>
+            @break
+        @case('shop')
+            <path d="M3 10 5 4h14l2 6M3 10v1a2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0v-1H3ZM5 13v7h14v-7m-9 7v-4h4v4"/>
+            @break
+        @case('admin')
+            <path d="M12 22s7-3.5 7-9V5l-7-3-7 3v8c0 5.5 7 9 7 9Z"/>
+            <path d="m9 12 2 2 4-4"/>
+            @break
+        @case('user')
+            <circle cx="12" cy="7" r="4" />
+            <path d="M4 21v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1Z" />
+            @break
+        @case('employee')
+            <rect x="3" y="7" width="18" height="14" rx="2" />
+            <path d="M9 7V4h6v3m-9 9a3 3 0 0 1 6 0m3-4h3m-3 4h3" />
+            <circle cx="9" cy="11.5" r="1.5" />
+            @break
+        @case('lock')
+            <rect x="5" y="10" width="14" height="11" rx="2"/>
+            <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>
+            @break
+        @case('eye')
+            <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/>
+            <circle cx="12" cy="12" r="2.5"/>
+            @break
+        @case('eye-off')
+            <path d="M3 3l18 18M10 6a12 12 0 0 1 2-.2c6.4 0 10 6.2 10 6.2a16 16 0 0 1-3.2 3.5M6.2 7.7A16 16 0 0 0 2 12s3.6 6 10 6a11 11 0 0 0 4-.7M10 10a2.8 2.8 0 0 0 4 4"/>
+            @break
+        @case('info')
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 11v5m0-8h.01"/>
+            @break
+        @case('logout')
+            <path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m4-12 4 4-4 4m-6-4h10"/>
+            @break
+        @case('home')
+            <path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm6 11v-7h6v7" />
+            @break
+        @case('table')
+            <path d="m4 10 2-5h12l2 5M3 10h18v2H3Zm2 2-1 8m15-8 1 8" />
+            @break
+        @case('receipt')
+            <path d="M5 3h14v18l-2.3-1.6-2.4 1.6-2.3-1.6-2.3 1.6-2.4-1.6L5 21Zm3 5h8m-8 4h8m-8 4h4" />
+            @break
+        @case('wallet')
+            <path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-2M3 8h15m-2 0h5v8h-5a4 4 0 0 1 0-8Zm1 4h.01" />
+            @break
+        @case('tag')
+            <path d="M3 4h8l10 10-7 7L3 10V4Zm4 4h.01" />
+            @break
+        @case('cutlery')
+            <path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18m12-8h-4v-3a7 7 0 0 1 4-7Zm0 0v8" />
+            @break
+        @case('chart')
+            <path d="M3 21h18M5 17v-4h3v4m3 0V9h3v8m3 0V4h3v13" />
+            @break
+        @case('star')
+            <path d="m12 3 2.75 5.57 6.15.9-4.45 4.33 1.05 6.13L12 17.03l-5.5 2.9 1.05-6.13L3.1 9.47l6.15-.9Z" />
+            @break
+        @case('users')
+            <circle cx="9" cy="7" r="3.4" />
+            <path d="M2.8 20v-2a4 4 0 0 1 4-4h4.4a4 4 0 0 1 4 4v2m1-16a3.5 3.5 0 0 1 0 6.9m1.4 3.1a4 4 0 0 1 3.6 4v2" />
+            @break
+        @case('calendar')
+            <rect x="3" y="5" width="18" height="16" rx="2" />
+            <path d="M7 3v4m10-4v4M3 10h18" />
+            @break
+        @case('chevron')
+            <path d="m6 9 6 6 6-6" />
+            @break
+        @case('arrow-right')
+            <path d="M4 12h15m-6-5 5 5-5 5" />
+            @break
+        @case('menu')
+            <path d="M4 6h16M4 12h16M4 18h16" />
+            @break
+    @endswitch
+</svg>

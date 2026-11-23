@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Http\Controllers\BackOffice;
+
+use App\Enums\BackOfficeRole;
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Policies\UserPolicy;
+use App\Services\BackOffice\Accounts;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+class AccountController extends Controller
+{
+    public function index(Request $request, UserPolicy $policy): View
+    {
+        $roles = $policy->backOfficeAccountRoles($request->user());
+        $roleFilter = $request->query('account');
+        $selectedRole = is_string($roleFilter) ? BackOfficeRole::tryFrom($roleFilter) : null;
+        $selectedRole = in_array($selectedRole, $roles, true) ? $selectedRole : null;
+        $status = $request->query('status');
+        $status = in_array($status, ['active', 'suspended'], true) ? $status : null;
+        $search = $request->query('q');
+        $search = is_string($search) ? Str::limit(trim($search), 150, '') : '';
+
+        $accounts = User::query()->whereIn('back_office_role', array_column($roles, 'value'))
+            ->when($selectedRole, fn ($query) => $query->where('back_office_role', $selectedRole->value))
+            ->when($status === 'active', fn ($query) => $query->whereNull('back_office_suspended_at'))
+            ->when($status === 'suspended', fn ($query) => $query->whereNotNull('back_office_suspended_at'));
+
+        if ($search !== '') {
+            $term = '%'.strtr(Str::lower($search), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $accounts->where(fn ($query) => $query->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$term])
+                ->orWhereRaw("LOWER(email) LIKE ? ESCAPE '!'", [$term]));
+        }
+
+        return view('back-office.accounts.index', [
+            'accounts' => $accounts->latest()->orderByDesc('id')->paginate(20)
+                ->appends(array_filter(['q' => $search, 'account' => $selectedRole?->value, 'status' => $status], fn ($value) => $value !== null && $value !== '')),
+            'roles' => $roles,
+            'selectedRole' => $selectedRole,
+            'status' => $status,
+            'search' => $search,
+        ]);
+    }
+
+    public function edit(Request $request, User $account, UserPolicy $policy): View
+    {
+        return view('back-office.accounts.edit', [
+            'account' => $account,
+            'roles' => $policy->backOfficeAccountRoles($request->user()),
+            'isOwnAccount' => $request->user()->is($account),
+        ]);
+    }
+
+    public function update(Request $request, User $account, UserPolicy $policy, Accounts $accounts): RedirectResponse
+    {
+        $profile = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)->ignore($account)],
+            'back_office_role' => ['sometimes', 'required', Rule::enum(BackOfficeRole::class)->only($policy->backOfficeAccountRoles($request->user()))],
+        ], [
+            'name.*' => 'กรอกชื่อบัญชีไม่เกิน 255 ตัวอักษร',
+            'email.*' => 'กรอกอีเมลให้ถูกต้อง',
+            'email.unique' => 'อีเมลนี้มีบัญชีอื่นใช้งานอยู่',
+            'back_office_role.*' => 'เลือกสิทธิ์ที่คุณจัดการได้',
+        ]);
+
+        $accounts->update($request->user(), $account, $profile);
+
+        return redirect()->route('back-office.accounts.edit', $account)->with('account_status', 'บันทึกข้อมูลบัญชีแล้ว');
+    }
+
+    public function suspend(Request $request, User $account, Accounts $accounts): RedirectResponse
+    {
+        $accounts->suspend($request->user(), $account);
+
+        return redirect()->route('back-office.accounts.edit', $account)->with('account_status', 'ระงับบัญชีแล้ว');
+    }
+}

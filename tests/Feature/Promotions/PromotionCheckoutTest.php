@@ -1,0 +1,101 @@
+<?php
+
+namespace Tests\Feature\Promotions;
+
+use App\Enums\BackOfficeRole;
+use App\Enums\OrderSource;
+use App\Enums\OrderStatus;
+use App\Models\Order;
+use App\Models\Promotion;
+use App\Models\Table;
+use App\Models\User;
+use App\Services\TableSessionService;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class PromotionCheckoutTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_qr_selection_is_scoped_to_the_round_and_confirmation_preserves_amounts(): void
+    {
+        $sessions = app(TableSessionService::class);
+        $first = $sessions->open(Table::query()->create(['name' => 'โต๊ะ 1']));
+        $second = $sessions->open(Table::query()->create(['name' => 'โต๊ะ 2']));
+
+        // Provide the persisted subtotals that checkout consumes from the orders module.
+        foreach ([[$first, 20000], [$second, 10000]] as [$session, $subtotal]) {
+            Order::query()->create([
+                'table_session_id' => $session->id,
+                'source' => OrderSource::Qr,
+                'status' => OrderStatus::Pending,
+                'total_satang' => $subtotal,
+                'request_id' => (string) Str::uuid(),
+                'request_hash' => hash('sha256', (string) $session->id),
+            ]);
+        }
+
+        $at = CarbonImmutable::now('UTC');
+        $fixed = $this->promotion($at, 'ลด 10 บาท', 'fixed', 1000);
+        $percent = $this->promotion($at, 'ลด 15%', 'percent', 1500);
+        $show = route('ordering.payments.show', $first->qr_token);
+        $select = route('ordering.payments.promotion', $first->qr_token);
+        $otherShow = route('ordering.payments.show', $second->qr_token);
+
+        $this->get($show)->assertOk()->assertSee($fixed->name)->assertSee($percent->name);
+        $this->get($otherShow)->assertOk()->assertDontSee($fixed->name)->assertDontSee($percent->name);
+        $this->post(route('ordering.payments.promotion', $second->qr_token), [
+            'promotion_id' => $percent->id,
+            'table_session_id' => $first->id,
+            'subtotal_satang' => 20000,
+        ])->assertRedirect($otherShow)->assertSessionHasErrors('promotion_id');
+        $this->assertDatabaseCount('payment_checkout_promotions', 0);
+
+        $this->post($select, ['promotion_id' => $fixed->id])->assertRedirect($show);
+        $this->post($select, ['promotion_id' => $percent->id, 'discount_satang' => 20000])->assertRedirect($show);
+        $this->assertDatabaseCount('payment_checkout_promotions', 1);
+
+        $quote = $this->get($show)->assertOk()->viewData('quote');
+        $this->assertSame($percent->id, $quote->promotionId);
+        $this->assertSame(3000, $quote->discountSatang);
+        $this->assertSame(17000, $quote->netSatang());
+
+        $employee = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
+        $this->actingAs($employee)->post(route('back-office.payments.confirm', $first), [
+            'quote_version' => $quote->version(),
+            'received_baht' => '170.00',
+        ])->assertSessionHasNoErrors()->assertSessionHas('payment_status');
+
+        $percent->discount_value = 9900;
+        $percent->is_active = false;
+        $percent->save();
+
+        $this->assertDatabaseHas('payments', [
+            'table_session_id' => $first->id,
+            'discount_satang' => 3000,
+            'net_satang' => 17000,
+            'confirmed_by' => $employee->id,
+        ]);
+        $this->assertNotNull($first->refresh()->closed_at);
+        $this->assertNull($second->refresh()->closed_at);
+        $this->post($select, ['promotion_id' => $fixed->id])->assertNotFound();
+    }
+
+    private function promotion(CarbonImmutable $at, string $name, string $type, int $value): Promotion
+    {
+        $promotion = new Promotion([
+            'name' => $name,
+            'starts_at' => $at->subHour(),
+            'ends_at' => $at->addHour(),
+            'minimum_subtotal_satang' => 15000,
+            'discount_type' => $type,
+            'discount_value' => $value,
+        ]);
+        $promotion->is_active = true;
+        $promotion->save();
+
+        return $promotion;
+    }
+}

@@ -1,0 +1,184 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\BackOfficeRole;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class BackOfficeAuthenticationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guests_are_redirected_to_login(): void
+    {
+        foreach (['/back-office', '/back-office/shop', '/back-office/admin'] as $path) {
+            $this->get($path)->assertRedirect(route('login'));
+        }
+
+        $this->get(route('back-office.employee'))->assertRedirect(route('employee.login'));
+    }
+
+    #[DataProvider('roles')]
+    public function test_users_can_sign_in_only_to_their_own_workspace(BackOfficeRole $role, BackOfficeRole $otherRole): void
+    {
+        $user = User::factory()->create(['back_office_role' => $role]);
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'password',
+            'role' => $otherRole->value,
+        ])->assertRedirect(route('login'))->assertSessionHasErrors('login');
+        $this->assertGuest();
+        $this->assertNull(session()->getOldInput('password'));
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'password',
+            'role' => $role->value,
+            'remember' => '1',
+        ])->assertRedirect(route($role->dashboardRoute()))
+            ->assertCookie(auth()->guard()->getRecallerName());
+        $this->assertAuthenticatedAs($user);
+
+        $this->get(route($role->dashboardRoute()))->assertOk()->assertSee($user->name);
+        $this->get(route($otherRole->dashboardRoute()))->assertForbidden();
+        $this->get(route('login'))->assertRedirect(route('dashboard'));
+
+        $this->post(route('logout'))->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->get(route($role->dashboardRoute()))->assertRedirect(route('login'));
+    }
+
+    public static function roles(): array
+    {
+        return [
+            [BackOfficeRole::Shop, BackOfficeRole::Admin],
+            [BackOfficeRole::Admin, BackOfficeRole::Shop],
+        ];
+    }
+
+    public function test_employee_sign_in_uses_its_own_page_and_enforces_the_employee_role(): void
+    {
+        $employee = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
+        $admin = User::factory()->create(['back_office_role' => BackOfficeRole::Admin]);
+
+        $this->get(route('login'))->assertOk()->assertSee(route('employee.login'));
+        $this->get(route('employee.login'))->assertOk()
+            ->assertSee(route('login'))->assertDontSee('name="role"', false);
+
+        $this->post(route('employee.login.store'), [])->assertRedirect(route('employee.login'))
+            ->assertSessionHasErrors(['email', 'password']);
+
+        $this->post(route('login.store'), [
+            'email' => $employee->email,
+            'password' => 'password',
+            'role' => 'employee',
+        ])->assertRedirect(route('login'))->assertSessionHasErrors('role');
+
+        $this->post(route('employee.login.store'), [
+            'email' => $admin->email,
+            'password' => 'password',
+            'role' => 'admin',
+        ])->assertRedirect(route('employee.login'))->assertSessionHasErrors('login');
+        $this->assertGuest();
+
+        $this->post(route('employee.login.store'), [
+            'email' => $employee->email,
+            'password' => 'password',
+        ])->assertRedirect(route('back-office.employee'));
+        $this->assertAuthenticatedAs($employee);
+
+        $this->get(route('back-office.employee'))->assertOk()->assertSee($employee->name);
+        $this->get(route('back-office.shop'))->assertForbidden();
+        $this->get(route('back-office.admin'))->assertForbidden();
+        $this->post(route('logout'))->assertRedirect(route('employee.login'));
+        $this->assertGuest();
+    }
+
+    public function test_existing_users_without_a_role_cannot_sign_in(): void
+    {
+        $user = User::factory()->create();
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'password',
+            'role' => 'shop',
+        ])->assertSessionHasErrors('login');
+
+        $this->assertGuest();
+    }
+
+    public function test_shop_dashboard_changes_period_and_keeps_account_data_private(): void
+    {
+        $shop = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
+        $admin = User::factory()->create(['back_office_role' => BackOfficeRole::Admin]);
+
+        $this->actingAs($shop)->get(route('back-office.shop'))
+            ->assertOk()->assertSee('ข้อมูลตัวอย่าง')->assertSee('QR-0178')->assertDontSee($admin->email);
+
+        $this->get(route('back-office.shop', ['period' => 'yesterday']))
+            ->assertOk()->assertSee('ภาพรวมเมื่อวาน')->assertSee('QR-0092')->assertDontSee('QR-0178');
+    }
+
+    public function test_admin_dashboard_counts_and_filters_only_back_office_accounts(): void
+    {
+        $admin = User::factory()->create(['back_office_role' => BackOfficeRole::Admin]);
+        $shop = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
+        $employee = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
+        $customer = User::factory()->create();
+
+        $this->actingAs($admin)->get(route('back-office.admin'))
+            ->assertOk()->assertSee($shop->email)->assertSee($employee->email)->assertDontSee($customer->email)
+            ->assertViewHas('counts', fn ($counts) => $counts->sum() === 3 && $counts->get('shop') === 1);
+
+        $this->get(route('back-office.admin', ['account' => 'employee']))
+            ->assertOk()->assertSee($employee->email)->assertDontSee($shop->email)->assertDontSee($customer->email);
+    }
+
+    public function test_repeated_failures_are_rate_limited_across_roles(): void
+    {
+        $user = User::factory()->create(['back_office_role' => BackOfficeRole::Admin]);
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->post(route('login.store'), [
+                'email' => $user->email,
+                'password' => 'incorrect',
+                'role' => 'shop',
+            ])->assertSessionHasErrors('login');
+        }
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'password',
+            'role' => 'admin',
+        ])->assertRedirect(route('login'))->assertSessionHasErrors('login');
+        $this->assertGuest();
+
+        $this->travel(61)->seconds();
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'password',
+            'role' => 'admin',
+        ])->assertRedirect(route('back-office.admin'));
+    }
+
+    public function test_console_creates_an_account_with_a_hashed_password(): void
+    {
+        $this->artisan('back-office:create-user', ['role' => 'admin'])
+            ->expectsQuestion('Name', 'Back Office Admin')
+            ->expectsQuestion('Email', 'admin@example.test')
+            ->expectsQuestion('Password (at least 12 characters, up to 72 bytes)', 'a-long-password')
+            ->expectsQuestion('Confirm password', 'a-long-password')
+            ->assertSuccessful();
+
+        $user = User::where('email', 'admin@example.test')->firstOrFail();
+
+        $this->assertSame(BackOfficeRole::Admin, $user->back_office_role);
+        $this->assertTrue(Hash::check('a-long-password', $user->password));
+    }
+}

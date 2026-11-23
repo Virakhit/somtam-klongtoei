@@ -1,0 +1,66 @@
+.reviews-page { width: min(100%, 860px); }
+
+.reviews-page .reviews-back,
+.reviews-pages a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    width: fit-content;
+    color: var(--green);
+    font-weight: 650;
+}
+
+.reviews-card { display: grid; gap: 12px; padding: clamp(14px, 3vw, 22px); }
+.reviews-card__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 8px 16px; }
+.reviews-card h2 { font-size: 1.16rem; line-height: 1.4; overflow-wrap: anywhere; }
+.reviews-meta { color: var(--workspace-muted); font-size: .86rem; }
+.reviews-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.reviews-score {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    color: var(--ink);
+    background: var(--yellow);
+    font-weight: 750;
+}
+
+.reviews-snapshot, .reviews-reply, .reviews-status { padding: 10px 14px; border-radius: 12px; }
+.reviews-snapshot { background: var(--paper); overflow-wrap: anywhere; }
+.reviews-snapshot ul { margin-top: 5px; color: var(--workspace-muted); font-size: .86rem; }
+.reviews-snapshot li { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.reviews-reply, .reviews-status { background: var(--green-light); }
+.reviews-reply { display: grid; gap: 4px; }
+.reviews-status { color: var(--green-dark); }
+.reviews-action { min-height: 44px; width: fit-content; padding-block: 10px; color: var(--green); font-weight: 700; cursor: pointer; }
+.reviews-form { display: grid; gap: 8px; }
+.reviews-form label { font-weight: 650; }
+
+.reviews-form textarea {
+    width: 100%;
+    resize: vertical;
+    padding: 9px 11px;
+    border: 1px solid var(--muted);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+}
+
+.reviews-form button {
+    justify-self: start;
+    min-height: 44px;
+    padding: 8px 15px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--workspace-red);
+    color: var(--surface);
+    font-weight: 700;
+}
+
+.reviews-form button:hover, .reviews-form button:active { background: var(--error); }
+.reviews-error { color: var(--error); }
+.reviews-pages { display: flex; gap: 20px; }

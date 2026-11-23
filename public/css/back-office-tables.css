@@ -1,0 +1,122 @@
+.table-module-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 10px;
+}
+
+.table-module-card {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    padding: 12px;
+    border: 1px solid var(--workspace-line);
+    border-radius: var(--workspace-radius);
+    background: var(--workspace-canvas);
+}
+
+.table-module-card__heading, .table-module-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+.table-module-card__heading { justify-content: space-between; }
+
+.table-module-card h3 {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 100%;
+    margin: 0;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.table-module-card p, .table-module-pagination { color: var(--workspace-muted); }
+
+.table-module-button, .table-module-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 700;
+}
+
+.table-module-button {
+    justify-content: center;
+    padding: 6px 13px;
+    border: 1px solid var(--workspace-red);
+    border-radius: 10px;
+    background: var(--workspace-red);
+    color: var(--surface);
+    text-decoration: none;
+}
+
+.workspace-page a.table-module-button { color: var(--surface); }
+.table-module-button:hover { background: var(--error); }
+.workspace-page .table-module-link { color: var(--green-dark); }
+
+.table-module-form { display: grid; gap: 6px; }
+.table-module-form label { font-weight: 650; }
+.table-module-form input {
+    width: min(100%, 280px);
+    min-height: 44px;
+    padding: 7px 10px;
+    border: 1px solid var(--muted);
+    border-radius: 10px;
+}
+
+.table-module-notice {
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--green-light);
+    color: var(--green-dark);
+}
+
+.table-module-error { color: var(--error); }
+.table-module-records { min-width: 440px; }
+.table-module-records td { padding-block: 9px; }
+
+.table-module-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+}
+
+.table-module-qr {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: clamp(16px, 4vw, 32px);
+    text-align: center;
+}
+
+.table-module-qr img {
+    display: block;
+    width: min(100%, 320px);
+    height: auto;
+    image-rendering: pixelated;
+}
+
+.table-order-page {
+    display: grid;
+    min-height: 100svh;
+    place-items: center;
+    padding: 16px;
+}
+
+.table-order-context {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    width: min(100%, 460px);
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    text-align: center;
+}
+
+.table-order-context h1 { overflow-wrap: anywhere; }

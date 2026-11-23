@@ -1,0 +1,78 @@
+const menuToggle = document.querySelector('[data-menu-toggle]');
+const navigation = document.getElementById('workspace-navigation');
+
+if (menuToggle && navigation) {
+    const sidebar = menuToggle.closest('[data-sidebar]');
+
+    function setMenu(open) {
+        sidebar.classList.toggle('is-open', open);
+        menuToggle.setAttribute('aria-expanded', String(open));
+    }
+
+    menuToggle.hidden = false;
+    menuToggle.addEventListener('click', () => setMenu(menuToggle.getAttribute('aria-expanded') === 'false'));
+    navigation.addEventListener('click', (event) => {
+        if (event.target.closest('a') && window.matchMedia('(max-width: 760px)').matches) {
+            setMenu(false);
+        }
+    });
+    sidebar.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
+            setMenu(false);
+            menuToggle.focus();
+        }
+    });
+}
+
+const disclosures = document.querySelectorAll('.workspace-disclosure');
+
+for (const disclosure of disclosures) {
+    disclosure.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && disclosure.open) {
+            disclosure.open = false;
+            disclosure.querySelector('summary').focus();
+        }
+    });
+}
+
+document.addEventListener('click', (event) => {
+    for (const disclosure of disclosures) {
+        if (!disclosure.contains(event.target)) disclosure.open = false;
+    }
+});
+
+const tablePanel = document.querySelector('[data-table-panel]');
+
+if (tablePanel) {
+    const filters = tablePanel.querySelector('[data-table-filters]');
+    const buttons = [...filters.querySelectorAll('[data-status]')];
+    const tables = [...tablePanel.querySelectorAll('[data-table-status]')];
+    const expand = tablePanel.querySelector('[data-table-expand]');
+    const result = tablePanel.querySelector('[data-table-result]');
+    const compactLimit = 10;
+    let status = 'all';
+    let expanded = false;
+
+    function showTables(announce = true) {
+        const matches = tables.filter(table => status === 'all' || table.dataset.tableStatus === status);
+        const visible = status === 'all' && !expanded ? matches.slice(0, compactLimit) : matches;
+
+        tables.forEach(table => { table.hidden = !visible.includes(table); });
+        buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.status === status)));
+        expand.hidden = status !== 'all' || tables.length <= compactLimit;
+        expand.setAttribute('aria-expanded', String(expanded));
+        expand.textContent = expanded ? 'ย่อรายการโต๊ะ' : `ดูครบ ${tables.length} โต๊ะ`;
+        if (announce) result.textContent = `แสดง ${visible.length} โต๊ะ`;
+    }
+
+    filters.hidden = false;
+    buttons.forEach(button => button.addEventListener('click', () => {
+        status = button.dataset.status;
+        showTables();
+    }));
+    expand.addEventListener('click', () => {
+        expanded = !expanded;
+        showTables();
+    });
+    showTables(false);
+}

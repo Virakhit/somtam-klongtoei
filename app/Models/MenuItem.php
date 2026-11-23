@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+#[Fillable(['name', 'description', 'price_satang', 'is_available'])]
+class MenuItem extends Model
+{
+    use SoftDeletes;
+
+    protected function casts(): array
+    {
+        return ['price_satang' => 'integer', 'is_available' => 'boolean'];
+    }
+
+    /** @return HasMany<MenuOption, $this> */
+    public function options(): HasMany
+    {
+        return $this->hasMany(MenuOption::class)->orderBy('type')->orderBy('position')->orderBy('id');
+    }
+
+    #[Scope]
+    protected function available(Builder $query): void
+    {
+        $query->where('is_available', true);
+    }
+}
