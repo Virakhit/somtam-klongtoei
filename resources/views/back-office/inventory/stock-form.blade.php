@@ -5,8 +5,10 @@
         use App\Enums\InventoryMovementKind as MovementKind;
         use App\Support\InventoryQuantity as Quantity;
 
+        $draft = array_filter(session()->getOldInput(), 'is_scalar');
         $receipt = $kind === MovementKind::Receipt;
-        $stale = ! $receipt && ($errors->has('stock_version') || (old('stock_version') !== null && (string) old('stock_version') !== (string) $ingredient->stock_version));
+        $stale = ! $receipt && ($errors->has('stock_version') || (isset($draft['stock_version']) && (string) $draft['stock_version'] !== (string) $ingredient->stock_version));
+        $requestId = $stale || $errors->has('request_id') ? Str::uuid() : ($draft['request_id'] ?? Str::uuid());
         $prompt = match ($kind) {
             MovementKind::Receipt => 'จำนวนที่รับเข้า',
             MovementKind::Count => 'จำนวนที่นับได้จริง',
@@ -29,19 +31,19 @@
 
         <form class="inventory-form" method="post" action="{{ route('back-office.inventory.stock.store', [$ingredient, $kind->value]) }}">
             @csrf
-            <input type="hidden" name="request_id" value="{{ $stale ? Str::uuid() : old('request_id', Str::uuid()) }}">
+            <input type="hidden" name="request_id" value="{{ $requestId }}">
             @unless ($receipt)
                 <input type="hidden" name="stock_version" value="{{ $ingredient->stock_version }}">
             @endunless
             <label class="inventory-field">{{ $prompt }} ({{ $ingredient->base_unit }})
-                <input name="quantity" value="{{ $stale ? '' : old('quantity') }}" inputmode="decimal" maxlength="14" required aria-describedby="quantity-hint">
+                <input name="quantity" value="{{ $stale ? '' : ($draft['quantity'] ?? '') }}" inputmode="decimal" maxlength="14" required aria-describedby="quantity-hint">
                 <small id="quantity-hint">@if ($kind === MovementKind::Adjustment) ใส่ 5.5 เพื่อเพิ่ม หรือ -5.5 เพื่อลดจากยอดคงเหลือ @elseif ($kind === MovementKind::Count) ยอดคงเหลือจะเท่ากับจำนวนที่นับได้ @else กรอกจำนวนตามหน่วยฐาน รองรับทศนิยมสูงสุด 4 ตำแหน่ง @endif</small>
             </label>
             <label class="inventory-field">{{ $receipt ? 'หมายเหตุ (ถ้ามี)' : 'เหตุผล' }}
-                <input name="reason" value="{{ old('reason') }}" maxlength="240" @required(! $receipt)>
+                <input name="reason" value="{{ $draft['reason'] ?? '' }}" maxlength="240" @required(! $receipt)>
             </label>
             <label class="inventory-field">แหล่งอ้างอิง (ถ้ามี)
-                <input name="reference" value="{{ old('reference') }}" maxlength="120" placeholder="เช่น เลขใบส่งของ หรือออเดอร์ #123">
+                <input name="reference" value="{{ $draft['reference'] ?? '' }}" maxlength="120" placeholder="เช่น เลขใบส่งของ หรือออเดอร์ #123">
             </label>
             <div class="inventory-actions">
                 <button class="inventory-button inventory-button--primary" type="submit">บันทึก{{ $kind->label() }}</button>

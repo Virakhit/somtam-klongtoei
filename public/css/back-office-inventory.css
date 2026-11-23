@@ -82,6 +82,7 @@
 .inventory-table tbody th { min-width: 130px; font-weight: 700; overflow-wrap: anywhere; }
 .inventory-table td small, .inventory-table th small { color: var(--workspace-muted); }
 .inventory-table--history { min-width: 770px; }
+.inventory-mobile-label { display: none; }
 .inventory-number { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .inventory-negative { color: #a6252a; font-weight: 700; }
 .inventory-row-actions { min-width: 165px; }
@@ -185,6 +186,30 @@
     .inventory-stock-filters { gap: 6px; }
     .inventory-stock-filters a { flex-direction: column; padding: 8px; font-size: .84rem; }
     .inventory-table th, .inventory-table td { padding-inline: 8px; }
+    .inventory-table--stock, .inventory-table--stock tbody { display: block; }
+    .inventory-table--stock thead {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    .inventory-table--stock tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        padding: 6px 0;
+        border-top: 1px solid var(--workspace-line);
+    }
+    .inventory-table--stock tbody th { min-width: 0; }
+    .inventory-table--stock tbody :is(th, td) { padding: 4px 0; }
+    .inventory-table--stock :is(.inventory-stock-amount, .inventory-stock-state) { text-align: end; }
+    .inventory-stock-threshold { color: var(--workspace-muted); }
+    .inventory-mobile-label { display: inline; }
+    .inventory-table--stock :is(.inventory-row-actions, .inventory-empty) { grid-column: 1 / -1; }
+    .inventory-table--stock .inventory-row-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+    .inventory-table--stock .inventory-row-actions a { display: inline-flex; min-height: 44px; align-items: center; margin: 0; }
     .inventory-recipe-line { grid-template-columns: minmax(0, 1fr) auto; }
     .inventory-recipe-line .inventory-field:first-child { grid-column: 1 / -1; }
 }

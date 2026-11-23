@@ -3,7 +3,7 @@
         <select name="lines[{{ $index }}][ingredient_id]">
             <option value="">เลือกวัตถุดิบ</option>
             @foreach ($ingredients as $ingredient)
-                <option value="{{ $ingredient->id }}" @selected((string) ($line['ingredient_id'] ?? '') === (string) $ingredient->id)>{{ $ingredient->name }} ({{ $ingredient->base_unit }})</option>
+                <option value="{{ $ingredient->id }}" @selected(is_scalar($line['ingredient_id'] ?? null) && (string) $line['ingredient_id'] === (string) $ingredient->id)>{{ $ingredient->name }} ({{ $ingredient->base_unit }})</option>
             @endforeach
         </select>
     </label>
