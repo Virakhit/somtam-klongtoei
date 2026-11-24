@@ -28,9 +28,9 @@ if not exist "public\build\manifest.json" (
     goto failed
 )
 
-echo Keep this window open and use the https://*.trycloudflare.com URL shown below.
+echo Keep this window open. The Quick Tunnel URL will open in your default browser.
 echo Press Ctrl+C to stop the tunnel.
-"%cloudflared%" tunnel --url "%origin%"
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%CD%\scripts\start-quick-tunnel.ps1" -Cloudflared "%cloudflared%" -Origin "%origin%"
 if errorlevel 1 goto failed
 
 popd
