@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\BackOfficeRole;
 use App\Http\Middleware\RejectSuspendedBackOfficeSession;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -61,7 +62,9 @@ class BackOfficeSessionController extends Controller
         }
 
         $authenticated = Auth::attempt([
-            $identityColumn => $identityColumn === 'username' ? Str::lower($identity) : $identity,
+            $identityColumn => $identityColumn === 'username'
+                ? Str::lower($identity)
+                : static fn (Builder $query) => $query->whereLoginEmail($identity),
             'password' => $credentials['password'],
             'back_office_role' => $employee
                 ? BackOfficeRole::Employee->value

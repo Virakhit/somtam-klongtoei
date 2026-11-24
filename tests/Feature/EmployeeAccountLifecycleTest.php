@@ -126,7 +126,7 @@ class EmployeeAccountLifecycleTest extends TestCase
             'must_change_password' => true,
         ]);
         $this->get(route('employee.login'))->assertOk()->assertSee('name="username"', false)->assertDontSee('name="email"', false);
-        $this->post(route('employee.login.store'), ['username' => $employee->email, 'password' => 'password'])
+        $this->post(route('employee.login.store'), ['username' => 'legacy@example.test', 'password' => 'password'])
             ->assertRedirect(route('back-office.password.change'));
         $this->get(route('back-office.orders.index'))->assertRedirect(route('back-office.password.change'));
         $this->put(route('back-office.password.update'), ['password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD])

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
 use App\Services\Reviews\OrderClaim;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,14 +23,20 @@ class SessionController extends Controller
             'password.*' => 'กรอกรหัสผ่านให้ถูกต้อง',
         ]);
 
-        $key = 'customer-login:'.hash('sha256', Str::lower($credentials['email']).'|'.$request->ip());
+        $email = $credentials['email'];
+        $key = 'customer-login:'.hash('sha256', Str::lower($email).'|'.$request->ip());
         if (RateLimiter::tooManyAttempts($key, 5)) {
             return to_route('customer.login')->onlyInput('email')
                 ->withErrors(['login' => 'กรุณารอ '.RateLimiter::availableIn($key).' วินาที แล้วลองอีกครั้ง']);
         }
 
         $selection = OrderClaim::guestSelection();
-        if (! Auth::attempt($credentials + ['back_office_role' => null, 'back_office_suspended_at' => null])) {
+        if (! Auth::attempt([
+            'email' => static fn (Builder $query) => $query->whereLoginEmail($email),
+            'password' => $credentials['password'],
+            'back_office_role' => null,
+            'back_office_suspended_at' => null,
+        ])) {
             RateLimiter::hit($key, 60);
 
             return to_route('customer.login')->onlyInput('email')

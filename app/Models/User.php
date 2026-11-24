@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token', 'back_office_session_version'])]
@@ -39,6 +40,31 @@ class User extends Authenticatable
     public function isBackOfficeSuspended(): bool
     {
         return $this->back_office_suspended_at !== null;
+    }
+
+    #[Scope]
+    protected function whereLoginEmail(Builder $query, string $email): Builder
+    {
+        $connection = $query->getConnection();
+        $lower = 'LOWER';
+
+        if ($connection->getDriverName() === 'sqlite') {
+            // SQLite's built-in LOWER only handles ASCII.
+            $lower = 'login_email_lower';
+            $connection->getReadPdo()->sqliteCreateFunction(
+                $lower,
+                static fn (?string $value): ?string => $value === null ? null : Str::lower($value),
+                1,
+            );
+        }
+
+        // Accept a different spelling only when it identifies a single account.
+        $matchingAccount = $query->getModel()->newQuery()
+            ->selectRaw('CASE WHEN COUNT(*) = 1 THEN MIN(id) END')
+            ->whereRaw("{$lower}(email) = {$lower}(?)", [$email]);
+
+        return $query->where(fn (Builder $query) => $query->where('email', $email)
+            ->orWhere('id', $matchingAccount));
     }
 
     #[Scope]

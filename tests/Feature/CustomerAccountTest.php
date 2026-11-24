@@ -66,6 +66,32 @@ class CustomerAccountTest extends TestCase
             ->assertSessionMissing('qr_order_owner_secret');
     }
 
+    public function test_member_can_sign_in_with_different_email_casing(): void
+    {
+        $member = User::factory()->create(['email' => 'élodie@example.test']);
+
+        foreach (['ÉLODIE@EXAMPLE.TEST', 'Élodie@Example.Test'] as $email) {
+            $this->post('/account/login', ['email' => $email, 'password' => 'password'])
+                ->assertRedirect(route('customer.profile'));
+            $this->assertAuthenticatedAs($member);
+            $this->post('/account/logout')->assertRedirect(route('customer.login'));
+        }
+    }
+
+    public function test_existing_emails_that_differ_only_in_case_require_an_exact_match(): void
+    {
+        User::factory()->create(['email' => 'member@example.test']);
+        $member = User::factory()->create(['email' => 'Member@example.test']);
+
+        $this->post('/account/login', ['email' => 'MEMBER@EXAMPLE.TEST', 'password' => 'password'])
+            ->assertSessionHasErrors('login');
+        $this->assertGuest();
+
+        $this->post('/account/login', ['email' => 'Member@example.test', 'password' => 'password'])
+            ->assertRedirect(route('customer.profile'));
+        $this->assertAuthenticatedAs($member);
+    }
+
     public function test_only_the_signed_in_member_profile_can_be_updated(): void
     {
         $member = User::factory()->create();

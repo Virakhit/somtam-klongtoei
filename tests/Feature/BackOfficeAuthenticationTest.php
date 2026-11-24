@@ -25,7 +25,7 @@ class BackOfficeAuthenticationTest extends TestCase
     #[DataProvider('roles')]
     public function test_users_sign_in_with_the_role_on_their_account(BackOfficeRole $role, BackOfficeRole $otherRole): void
     {
-        $user = User::factory()->create(['back_office_role' => $role]);
+        $user = User::factory()->create(['back_office_role' => $role, 'email' => 'BackOffice@example.test']);
 
         $this->post(route('login.store'), [
             'email' => $user->email,
@@ -35,7 +35,7 @@ class BackOfficeAuthenticationTest extends TestCase
         $this->assertNull(session()->getOldInput('password'));
 
         $this->post(route('login.store'), [
-            'email' => $user->email,
+            'email' => 'BACKOFFICE@EXAMPLE.TEST',
             'password' => 'password',
             'remember' => '1',
         ])->assertRedirect(route($role->dashboardRoute()))
