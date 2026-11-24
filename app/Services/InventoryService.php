@@ -22,10 +22,10 @@ class InventoryService
         string $requestId,
         ?string $reason,
         ?string $reference,
-        User $actor,
+        ?User $actor,
     ): void {
         $requestHash = hash('sha256', json_encode([
-            $kind->value, $quantity, $expectedVersion, $reason, $reference, $actor->id,
+            $kind->value, $quantity, $expectedVersion, $reason, $reference, $actor?->id,
         ], JSON_THROW_ON_ERROR));
 
         DB::transaction(function () use ($ingredient, $kind, $quantity, $expectedVersion, $requestId, $reason, $reference, $actor, $requestHash): void {
@@ -57,7 +57,7 @@ class InventoryService
     }
 
     /** @param list<array{ingredient_id: int, quantity: int}> $lines */
-    public function saveRecipe(MenuItem $menuItem, array $lines, int $expectedVersion, User $actor): void
+    public function saveRecipe(MenuItem $menuItem, array $lines, int $expectedVersion, ?User $actor): void
     {
         DB::transaction(function () use ($menuItem, $lines, $expectedVersion, $actor): void {
             $this->lockSqliteWriter('menu_items', $menuItem->id);
@@ -75,7 +75,7 @@ class InventoryService
             InventoryRecipe::query()->create([
                 'menu_item_id' => $menuItem->id,
                 'lines' => $lines,
-                'user_id' => $actor->id,
+                'user_id' => $actor?->id,
             ]);
         }, 5);
     }

@@ -14,20 +14,35 @@
     </x-slot:head>
 
     <div class="self-order" data-self-order data-round="{{ $tableSession->id }}" data-attempt-scope="{{ $attemptScope }}"
+        @if ($previousDraftScope) data-previous-draft-scope="{{ $previousDraftScope }}" @endif
         data-orders-url="{{ $ordersUrl }}">
         @include('ordering.self-order-header')
         @include('ordering.self-order-navigation', ['token' => $tableSession->qr_token, 'active' => 'menu'])
 
         <main class="so-wrap so-page" id="so-main">
             <header class="so-page-heading so-menu-hero">
-                <div>
-                    <h1>เมนูอาหาร</h1>
-                    <p>เลือกอาหารสำหรับ<strong>{{ $tableSession->table->name }}</strong></p>
-                </div>
                 @if ($menu->isNotEmpty())
                     <img src="{{ $somTamPhoto }}" alt="ส้มตำไทย" width="768" height="512" fetchpriority="high" decoding="async">
                 @endif
+                <h1>เมนูอาหาร</h1>
             </header>
+
+            @guest
+                <section class="so-membership" aria-label="สมาชิกของร้าน">
+                    <div>
+                        <strong>สั่งอาหารได้เลย สมัครสมาชิกตามสะดวก</strong>
+                        <p>สมัครเพื่อเก็บออเดอร์ไว้ดูย้อนหลังและรีวิวอาหาร</p>
+                    </div>
+                    <div class="so-membership-actions" data-membership-actions>
+                        <a class="so-secondary" href="{{ route('ordering.orders.membership', [$tableSession->qr_token, 'register'], absolute: false) }}">สมัครสมาชิก</a>
+                        <a class="so-link" href="{{ route('ordering.orders.membership', [$tableSession->qr_token, 'login'], absolute: false) }}">เข้าสู่ระบบ</a>
+                    </div>
+                </section>
+            @elsecan('access-customer-account')
+                <div class="so-membership">
+                    <a class="so-link" href="{{ route('customer.orders.index', absolute: false) }}"><x-back-office-icon name="user" /> ประวัติออเดอร์สมาชิก</a>
+                </div>
+            @endguest
 
             <p class="so-feedback" role="status" tabindex="-1" data-feedback @if (! session('order_notice')) hidden @endif>{{ session('order_notice') }}</p>
             <div class="so-error" data-closed hidden>
@@ -108,10 +123,13 @@
                 <button class="so-close" type="button" data-close-dialog aria-label="ปิดรายละเอียด">×</button>
                 <p class="so-error so-sheet-error" role="alert" data-product-error hidden></p>
                 <div class="so-sheet-footer">
-                    <div class="so-stepper">
-                        <button type="button" data-product-quantity="-1" aria-label="ลดจำนวน">−</button>
-                        <output data-product-count aria-label="จำนวน">1</output>
-                        <button type="button" data-product-quantity="1" aria-label="เพิ่มจำนวน">+</button>
+                    <div class="so-product-quantity">
+                        <strong>จำนวน</strong>
+                        <div class="so-stepper">
+                            <button type="button" data-product-quantity="-1" aria-label="ลดจำนวน">−</button>
+                            <output data-product-count aria-label="จำนวน">1</output>
+                            <button type="button" data-product-quantity="1" aria-label="เพิ่มจำนวน">+</button>
+                        </div>
                     </div>
                     <button class="so-primary" type="submit"><span data-product-action>เพิ่มลงตะกร้า</span><strong data-product-total></strong></button>
                 </div>
@@ -124,13 +142,16 @@
                 <input type="hidden" name="request_id" value="{{ $requestId }}">
                 <header class="so-cart-header">
                     <div>
-                        <h2 id="so-cart-title">ตรวจรายการก่อนสั่ง</h2>
+                        <h2 id="so-cart-title">ตะกร้าอาหาร</h2>
                         <p>ส่งอาหารไปที่ {{ $tableSession->table->name }}</p>
                     </div>
                     <button class="so-close" type="button" data-close-dialog aria-label="ปิดตะกร้า">×</button>
                 </header>
                 <div class="so-sheet-body">
-                    <p class="so-empty" data-cart-empty>ยังไม่ได้เลือกอาหาร</p>
+                    <div class="so-empty so-cart-empty" data-cart-empty>
+                        <strong>ยังไม่ได้เลือกอาหาร</strong>
+                        <button class="so-secondary" type="button" data-close-dialog>กลับไปเลือกอาหาร</button>
+                    </div>
                     <ul class="so-cart-lines" data-cart-lines></ul>
                 </div>
                 <p class="so-error so-sheet-error" role="alert" tabindex="-1" data-cart-error hidden></p>
@@ -146,7 +167,10 @@
                 <div class="so-cart-line-info">
                     <strong data-line-name></strong>
                     <span data-line-options></span>
-                    <button class="so-link" type="button" data-edit-line>แก้ไขตัวเลือก</button>
+                    <div class="so-cart-line-actions">
+                        <button class="so-link" type="button" data-edit-line>แก้ไขตัวเลือก</button>
+                        <button class="so-link so-remove-line" type="button" data-remove-line>เอาออก</button>
+                    </div>
                 </div>
                 <div class="so-cart-line-quantity">
                     <strong data-line-total></strong>

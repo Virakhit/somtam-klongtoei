@@ -3,11 +3,10 @@
 @section('content')
     @php($selection = App\Services\Reviews\OrderClaim::guestSelection())
     <div class="customer-auth">
-        @include('customer.partials.auth-visual')
         <div class="customer-auth__body">
             @include('customer.partials.auth-intro', [
                 'title' => 'สมัครสมาชิก',
-                'subtitle' => 'เก็บออเดอร์ที่เลือกผูกและรีวิวอาหารหลังปิดรอบโต๊ะ',
+                'subtitle' => 'เก็บออเดอร์ไว้ดูย้อนหลัง และรีวิวอาหารหลังปิดรอบโต๊ะ',
                 'selection' => $selection,
                 'nextStep' => 'หลังสมัครสมาชิก',
             ])
@@ -28,7 +27,7 @@
             @unless ($selection)
                 <div class="customer-auth__alternate">
                     <span>มีบัญชีอยู่แล้ว?</span>
-                    <a class="customer-link" href="{{ route('customer.login') }}">เข้าสู่ระบบสมาชิก</a>
+                    <a class="customer-button customer-button--secondary" href="{{ route('customer.login') }}">เข้าสู่ระบบสมาชิก</a>
                 </div>
             @endunless
         </div>

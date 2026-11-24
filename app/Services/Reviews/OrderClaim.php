@@ -37,8 +37,11 @@ final class OrderClaim
 
     public static function afterLogin(?array $selection, User $member): RedirectResponse
     {
+        $menu = Session::pull('customer_qr_menu');
         if ($selection === null) {
-            return to_route('customer.profile');
+            return $menu
+                ? to_route('ordering.orders.create', $menu['token'])->with('customer_qr_menu_return', $menu)
+                : to_route('customer.profile');
         }
 
         $selection['member'] = $member->id;

@@ -10,7 +10,6 @@
     --login-primary-hover: var(--color-primary-hover, #a61f1f);
     --login-primary-active: var(--color-primary-active, #7a1212);
     --login-on-primary: var(--color-on-primary, #fff);
-    --login-brand: var(--color-brand, #2e8b57);
     --login-secondary: var(--color-secondary, #1f6b43);
     --login-secondary-dark: var(--color-secondary-hover, #0e4d2d);
     --login-secondary-light: var(--color-category, #e8f7ed);
@@ -52,14 +51,11 @@
 
 .bo-login [hidden] { display: none; }
 
-.bo-login :focus-visible,
-.bo-login__role:has(input:focus-visible) {
+.bo-login :focus-visible {
     outline: 2px solid var(--login-focus);
     outline-offset: 2px;
     box-shadow: 0 0 0 2px var(--login-focus-accent);
 }
-
-.bo-login__role input:focus-visible { outline: 0; box-shadow: none; }
 
 .bo-login__brand {
     display: flex;
@@ -124,13 +120,7 @@
 
 .bo-login__form { display: grid; gap: 15px; }
 
-.bo-login__roles {
-    min-inline-size: 0;
-    padding: 0;
-    border: 0;
-}
-
-.bo-login__roles legend, .bo-login__field label {
+.bo-login__field label {
     display: block;
     margin-block-end: 6px;
     padding: 0;
@@ -138,29 +128,7 @@
     font-weight: 700;
 }
 
-.bo-login__role-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-
-.bo-login__role {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-block-size: 48px;
-    padding: 6px 11px;
-    border: 1px solid var(--login-control-border);
-    border-radius: var(--login-control-radius);
-    font-size: var(--login-label-size);
-    font-weight: 650;
-    cursor: pointer;
-}
-
-.bo-login__role:hover { background: var(--login-surface-muted); }
-.bo-login__role:has(input:checked) {
-    border-color: var(--login-brand);
-    background: var(--login-secondary-light);
-    color: var(--login-secondary-dark);
-}
-
-.bo-login__role input, .bo-login__remember input {
+.bo-login__remember input {
     flex: none;
     inline-size: 16px;
     block-size: 16px;
@@ -281,8 +249,7 @@
 }
 
 .bo-login__field-error { margin-block-start: 5px; color: var(--login-error); font-size: var(--login-label-size); }
-.bo-login__input[aria-invalid="true"],
-.bo-login__role:has(input[aria-invalid="true"]) { border-color: var(--login-error); }
+.bo-login__input[aria-invalid="true"] { border-color: var(--login-error); }
 
 .bo-login__status {
     position: absolute;

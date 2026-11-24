@@ -5,11 +5,11 @@
     $previousRating = $isFailedReview ? old('rating') : null;
     $previousComment = $isFailedReview ? old('comment') : null;
     $ratings = [
-        5 => 'ดีมาก',
-        4 => 'ดี',
-        3 => 'ปานกลาง',
-        2 => 'พอใช้',
         1 => 'ควรปรับปรุง',
+        2 => 'พอใช้',
+        3 => 'ปานกลาง',
+        4 => 'ดี',
+        5 => 'ดีมาก',
     ];
 @endphp
 
@@ -23,21 +23,24 @@
         @csrf
         <input type="hidden" name="_review_item" value="{{ $item->id }}">
 
-        <div class="customer-field">
-            <label for="rating-{{ $item->id }}">คะแนนจาก 5</label>
-            <select id="rating-{{ $item->id }}" name="rating" required
-                @if ($ratingError) aria-invalid="true" aria-describedby="rating-error-{{ $item->id }}" @endif>
-                <option value="">เลือกคะแนน</option>
+        <fieldset class="customer-rating" @if ($ratingError) data-customer-rating-error @endif>
+            <legend>คะแนนจาก 5</legend>
+            <div class="customer-rating__options">
                 @foreach ($ratings as $score => $description)
-                    <option value="{{ $score }}" @selected(is_scalar($previousRating) && (string) $previousRating === (string) $score)>
-                        {{ $score }} / 5 · {{ $description }}
-                    </option>
+                    <label class="customer-rating__option">
+                        <input type="radio" id="rating-{{ $item->id }}{{ $loop->first ? '' : '-'.$score }}" name="rating" value="{{ $score }}" required
+                            @checked(is_scalar($previousRating) && (string) $previousRating === (string) $score)
+                            @if ($ratingError) aria-invalid="true" aria-describedby="rating-error-{{ $item->id }}" @endif>
+                        <x-back-office-icon name="star" />
+                        <span aria-hidden="true">{{ $score }}</span>
+                        <span class="customer-sr-only">{{ $score }} จาก 5 · {{ $description }}</span>
+                    </label>
                 @endforeach
-            </select>
+            </div>
             @if ($ratingError)
                 <p class="customer-field__error" id="rating-error-{{ $item->id }}">{{ $ratingError }}</p>
             @endif
-        </div>
+        </fieldset>
 
         <div class="customer-field">
             <label for="comment-{{ $item->id }}">ความคิดเห็น <span>(ถ้ามี)</span></label>

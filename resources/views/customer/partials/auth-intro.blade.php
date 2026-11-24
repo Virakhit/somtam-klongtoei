@@ -3,6 +3,8 @@
     <p>{{ $subtitle }}</p>
 </header>
 
+@include('customer.partials.auth-visual')
+
 @if ($selection)
     <div class="customer-claim-note">
         <span class="customer-claim-note__mark">
@@ -17,4 +19,6 @@
         <a href="{{ route('customer.register') }}" @if (request()->routeIs('customer.register')) aria-current="page" @endif>สมัครสมาชิก</a>
         <a href="{{ route('customer.login') }}" @if (request()->routeIs('customer.login')) aria-current="page" @endif>เข้าสู่ระบบ</a>
     </nav>
+@elseif ($menuToken = session('customer_qr_menu.token'))
+    <a class="customer-link customer-auth__return" href="{{ route('ordering.orders.create', $menuToken, absolute: false) }}">กลับไปสั่งอาหาร</a>
 @endif

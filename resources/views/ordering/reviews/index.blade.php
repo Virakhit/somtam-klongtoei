@@ -35,7 +35,7 @@
                         <article class="customer-reviews__entry">
                             <header>
                                 <h3>{{ $review->menu_item_name }}</h3>
-                                <p class="customer-reviews__score"><x-back-office-icon name="star" /> คะแนน {{ $review->rating }}/5</p>
+                                <p class="customer-reviews__score">@include('customer.partials.stars', ['rating' => $review->rating]) คะแนน {{ $review->rating }}/5</p>
                             </header>
                             @if (filled($review->comment))
                                 <p class="customer-reviews__message">{{ $review->comment }}</p>

@@ -230,13 +230,15 @@ class PaymentCheckoutTest extends TestCase
         config(['payments.qr_image_path' => null]);
         $session = $this->openTable('โต๊ะหน้าร้าน');
         $other = $this->openTable('โต๊ะริมหน้าต่าง');
-        $this->order($session, 7900);
-        $this->order($other, 13800);
+        $this->order($session, 7900, 'ส้มตำไทย');
+        $this->order($other, 13800, 'ต้มแซ่บ');
 
         $this->get(route('ordering.payments.show', ['token' => $session->qr_token, 'session' => $other->id]))
             ->assertOk()->assertHeader('Referrer-Policy', 'no-referrer')
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertSee('โต๊ะหน้าร้าน')->assertSee('79.00 บาท')->assertSee('ร้านยังไม่ได้ตั้ง QR ชำระเงิน')
+            ->assertSeeInOrder(['รายการอาหาร', 'ส้มตำไทย', '×1', '79.00 บาท'])
+            ->assertDontSee('ต้มแซ่บ')
             ->assertDontSee('โต๊ะริมหน้าต่าง')->assertDontSee('138.00 บาท')->assertDontSee($other->qr_token);
         $this->get(route('ordering.payments.show', (string) $other->id))->assertNotFound();
         $this->post(route('ordering.payments.promotion', str_repeat('a', 64)), ['promotion_id' => null])->assertNotFound();

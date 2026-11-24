@@ -23,14 +23,13 @@ class BackOfficeAuthenticationTest extends TestCase
     }
 
     #[DataProvider('roles')]
-    public function test_users_can_sign_in_only_to_their_own_workspace(BackOfficeRole $role, BackOfficeRole $otherRole): void
+    public function test_users_sign_in_with_the_role_on_their_account(BackOfficeRole $role, BackOfficeRole $otherRole): void
     {
         $user = User::factory()->create(['back_office_role' => $role]);
 
         $this->post(route('login.store'), [
             'email' => $user->email,
-            'password' => 'password',
-            'role' => $otherRole->value,
+            'password' => 'incorrect',
         ])->assertRedirect(route('login'))->assertSessionHasErrors('login');
         $this->assertGuest();
         $this->assertNull(session()->getOldInput('password'));
@@ -38,7 +37,6 @@ class BackOfficeAuthenticationTest extends TestCase
         $this->post(route('login.store'), [
             'email' => $user->email,
             'password' => 'password',
-            'role' => $role->value,
             'remember' => '1',
         ])->assertRedirect(route($role->dashboardRoute()))
             ->assertCookie(auth()->guard()->getRecallerName());
@@ -51,6 +49,14 @@ class BackOfficeAuthenticationTest extends TestCase
         $this->post(route('logout'))->assertRedirect(route('login'));
         $this->assertGuest();
         $this->get(route($role->dashboardRoute()))->assertRedirect(route('login'));
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'password',
+            'role' => $otherRole->value,
+        ])->assertRedirect(route($role->dashboardRoute()));
+        $this->assertAuthenticatedAs($user);
+        $this->get(route($otherRole->dashboardRoute()))->assertForbidden();
     }
 
     public static function roles(): array
@@ -66,7 +72,9 @@ class BackOfficeAuthenticationTest extends TestCase
         $employee = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
         $admin = User::factory()->create(['back_office_role' => BackOfficeRole::Admin]);
 
-        $this->get(route('login'))->assertOk()->assertSee(route('employee.login'));
+        foreach (['/', route('login')] as $path) {
+            $this->get($path)->assertOk()->assertSee(route('employee.login'))->assertDontSee('name="role"', false);
+        }
         $this->get(route('employee.login'))->assertOk()
             ->assertSee(route('login'))->assertDontSee('name="role"', false);
 
@@ -76,13 +84,11 @@ class BackOfficeAuthenticationTest extends TestCase
         $this->post(route('login.store'), [
             'email' => $employee->email,
             'password' => 'password',
-            'role' => 'employee',
-        ])->assertRedirect(route('login'))->assertSessionHasErrors('role');
+        ])->assertRedirect(route('login'))->assertSessionHasErrors('login');
 
         $this->post(route('employee.login.store'), [
             'email' => $admin->email,
             'password' => 'password',
-            'role' => 'admin',
         ])->assertRedirect(route('employee.login'))->assertSessionHasErrors('login');
         $this->assertGuest();
 
@@ -106,7 +112,6 @@ class BackOfficeAuthenticationTest extends TestCase
         $this->post(route('login.store'), [
             'email' => $user->email,
             'password' => 'password',
-            'role' => 'shop',
         ])->assertSessionHasErrors('login');
 
         $this->assertGuest();
@@ -153,7 +158,7 @@ class BackOfficeAuthenticationTest extends TestCase
             ->assertOk()->assertSee($employee->email)->assertDontSee($shop->email)->assertDontSee($customer->email);
     }
 
-    public function test_repeated_failures_are_rate_limited_across_roles(): void
+    public function test_repeated_failures_are_rate_limited(): void
     {
         $user = User::factory()->create(['back_office_role' => BackOfficeRole::Admin]);
 
@@ -161,14 +166,12 @@ class BackOfficeAuthenticationTest extends TestCase
             $this->post(route('login.store'), [
                 'email' => $user->email,
                 'password' => 'incorrect',
-                'role' => 'shop',
             ])->assertSessionHasErrors('login');
         }
 
         $this->post(route('login.store'), [
             'email' => $user->email,
             'password' => 'password',
-            'role' => 'admin',
         ])->assertRedirect(route('login'))->assertSessionHasErrors('login');
         $this->assertGuest();
 
@@ -177,7 +180,6 @@ class BackOfficeAuthenticationTest extends TestCase
         $this->post(route('login.store'), [
             'email' => $user->email,
             'password' => 'password',
-            'role' => 'admin',
         ])->assertRedirect(route('back-office.admin'));
     }
 
@@ -213,7 +215,7 @@ class BackOfficeAuthenticationTest extends TestCase
 
         $this->get($changeUrl)->assertRedirect(route('login'));
 
-        $credentials = ['email' => $user->email, 'role' => 'admin', 'password' => $temporaryPassword];
+        $credentials = ['email' => $user->email, 'password' => $temporaryPassword];
         $this->post(route('login.store'), $credentials + ['remember' => '1'])
             ->assertRedirect($changeUrl)
             ->assertCookieMissing(auth()->guard()->getRecallerName());

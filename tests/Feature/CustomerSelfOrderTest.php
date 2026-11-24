@@ -105,6 +105,53 @@ class CustomerSelfOrderTest extends TestCase
             ->assertOk()->assertSee('คอหมูย่าง')->assertSee($fish->name)->assertSee($rice->name)->assertSee($salad->name);
     }
 
+    public function test_guest_can_discover_membership_and_return_to_the_same_qr_menu_after_registering(): void
+    {
+        $round = app(TableSessionService::class)->open(Table::create(['name' => 'โต๊ะทดสอบ']));
+        $menu = route('ordering.orders.create', $round->qr_token);
+        $register = route('ordering.orders.membership', [$round->qr_token, 'register'], absolute: false);
+        $login = route('ordering.orders.membership', [$round->qr_token, 'login'], absolute: false);
+        $rice = MenuItem::create(['name' => 'ข้าวเหนียว', 'price_satang' => 1500]);
+
+        $this->get(route('ordering.tables.resolve', $round->qr_token))->assertRedirect($menu);
+        $this->get($menu)->assertOk()->assertSee('สั่งอาหารได้เลย สมัครสมาชิกตามสะดวก')
+            ->assertSee('href="'.$register.'"', false)->assertSee('href="'.$login.'"', false)
+            ->assertSee($rice->name);
+        $this->get($login)->assertRedirect(route('customer.login'));
+        $this->get(route('customer.login'))->assertSee('กลับไปสั่งอาหาร');
+        $this->get($menu)->assertSessionMissing('customer_qr_menu');
+        $this->get($register)->assertRedirect(route('customer.register'));
+        $this->get(route('customer.register'))->assertOk()->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertSee('กลับไปสั่งอาหาร')->assertSee(route('ordering.orders.create', $round->qr_token, absolute: false));
+
+        $this->post(route('customer.register.store'), [
+            'name' => 'ลูกค้าทดสอบ',
+            'email' => 'qr-member@example.test',
+            'password' => 'customer-password',
+            'password_confirmation' => 'customer-password',
+        ])->assertRedirect($menu)->assertSessionMissing('customer_qr_menu');
+        $this->get($menu)->assertOk()->assertSee('ประวัติออเดอร์สมาชิก')
+            ->assertSee('data-previous-draft-scope')->assertDontSee($register);
+        $this->postJson(route('ordering.orders.store', $round->qr_token), $this->payload($rice))->assertCreated();
+    }
+
+    public function test_membership_entry_after_ordering_guides_the_guest_to_select_the_order_first(): void
+    {
+        $round = app(TableSessionService::class)->open(Table::create(['name' => 'โต๊ะทดสอบ']));
+        $login = route('ordering.orders.membership', [$round->qr_token, 'login']);
+        $history = route('ordering.orders.index', $round->qr_token);
+        $rice = MenuItem::create(['name' => 'ข้าวเหนียว', 'price_satang' => 1500]);
+
+        $orderId = $this->postJson(route('ordering.orders.store', $round->qr_token), $this->payload($rice))
+            ->assertCreated()->json('id');
+        $this->get($login)->assertRedirect($history);
+        $this->get($history)->assertOk()->assertSee('ที่รายการที่ต้องการเก็บ จากนั้นสมัครสมาชิกหรือเข้าสู่ระบบ')
+            ->assertSee($rice->name);
+        $this->post(route('ordering.orders.claim', [$round->qr_token, $orderId]))
+            ->assertRedirect(route('customer.login'));
+        $this->get(route('customer.login'))->assertSee(route('customer.register'));
+    }
+
     public function test_history_total_includes_older_orders_and_excludes_cancelled_orders(): void
     {
         $round = app(TableSessionService::class)->open(Table::create(['name' => 'โต๊ะทดสอบ']));

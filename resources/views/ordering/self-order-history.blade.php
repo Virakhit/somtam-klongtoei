@@ -23,6 +23,10 @@
                 <p>ติดตามอาหารที่สั่งจากเบราว์เซอร์นี้ในรอบปัจจุบัน</p>
             </header>
 
+            @if (session('membership_order_notice'))
+                <p class="so-feedback" role="status">กด “เก็บออเดอร์ไว้ดูย้อนหลัง” ที่รายการที่ต้องการเก็บ จากนั้นสมัครสมาชิกหรือเข้าสู่ระบบ</p>
+            @endif
+
             @include('ordering.self-order-confirmation')
             <p class="so-error" role="status" data-history-error hidden></p>
             <div class="so-error" data-history-closed hidden>
@@ -74,7 +78,10 @@
                                             </time>
                                         </div>
                                     </div>
-                                    <strong class="so-order-status" data-status="{{ $order->status->value }}">{{ $order->status->label() }}</strong>
+                                    <div class="so-history-order-meta">
+                                        <strong class="so-amount"><span class="sr-only">ยอดออเดอร์</span> ฿{{ number_format($order->total_satang / 100, 2) }}</strong>
+                                        <strong class="so-order-status" data-status="{{ $order->status->value }}">{{ $order->status->label() }}</strong>
+                                    </div>
                                 </header>
                                 <ul class="so-history-lines">
                                     @foreach ($order->items as $item)
@@ -88,14 +95,15 @@
                                         </li>
                                     @endforeach
                                 </ul>
-                                <footer class="so-history-footer">
-                                    <p class="so-order-total"><span>ยอดออเดอร์</span><strong class="so-amount">฿{{ number_format($order->total_satang / 100, 2) }}</strong></p>
-                                    @if ($canClaim($order))
-                                        @include('ordering.order-claim-form')
-                                    @elseif ($order->customer_user_id !== null)
-                                        <p class="so-muted">ผูกกับบัญชีแล้ว</p>
-                                    @endif
-                                </footer>
+                                @if ($canClaim($order) || $order->customer_user_id !== null)
+                                    <footer class="so-history-footer">
+                                        @if ($canClaim($order))
+                                            @include('ordering.order-claim-form')
+                                        @else
+                                            <p class="so-muted">ผูกกับบัญชีแล้ว</p>
+                                        @endif
+                                    </footer>
+                                @endif
                             </li>
                         @endforeach
                     </ol>

@@ -67,6 +67,12 @@ function initMenu(root) {
     let sending = false;
     let closed = false;
 
+    find('[data-membership-actions]')?.addEventListener('click', (event) => {
+        if (!attempt || !event.target.closest('a')) return;
+        event.preventDefault();
+        openCart();
+    });
+
     function saveAttempt(payload) {
         attempt = payload;
         writeSession(attemptKey, payload);
@@ -164,6 +170,7 @@ function initMenu(root) {
             find('[data-line-total]', row).textContent = baht(line.quantity * line.unitPrice);
             find('[data-line-count]', row).textContent = line.quantity;
             find('[data-edit-line]', row).setAttribute('aria-label', 'แก้ไข ' + line.name);
+            find('[data-remove-line]', row).setAttribute('aria-label', 'เอา ' + line.name + ' ออกจากตะกร้า');
 
             for (const button of findAll('button', row)) {
                 button.disabled = !canEdit() || (button.dataset.lineQuantity === '1' && line.quantity === 99);
@@ -444,6 +451,8 @@ function initMenu(root) {
         if (button.matches('[data-edit-line]')) {
             cartDialog.close();
             openProduct(productById.get(line.itemId), cartButton, key);
+        } else if (button.matches('[data-remove-line]')) {
+            updateQuantity(key, line, -line.quantity);
         } else {
             updateQuantity(key, line, Number(button.dataset.lineQuantity));
         }
@@ -453,7 +462,15 @@ function initMenu(root) {
     });
     cartForm.addEventListener('submit', submitCart);
 
-    restoreLines(attempt?.items ?? loadItems(readSession(draftKey)) ?? []);
+    let draft = loadItems(readSession(draftKey));
+    if (!attempt && !draft && root.dataset.previousDraftScope) {
+        const previousAttemptKey = 'self-order-attempt:' + root.dataset.round + ':' + root.dataset.previousDraftScope;
+        if (!readSession(previousAttemptKey)) {
+            draft = loadItems(readSession(previousAttemptKey + ':draft'));
+            writeSession(previousAttemptKey + ':draft', null);
+        }
+    }
+    restoreLines(attempt?.items ?? draft ?? []);
     renderMenu();
     renderCart();
 }

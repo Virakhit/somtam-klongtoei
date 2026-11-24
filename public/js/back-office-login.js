@@ -1,5 +1,6 @@
 const form = document.querySelector('[data-login-form]');
 const submit = form.querySelector('button[type="submit"]');
+const submitLabel = submit.textContent;
 const status = document.querySelector('[data-login-status]');
 const summary = form.querySelector('[data-login-errors]');
 const summaryTitle = summary.querySelector('h2');
@@ -12,12 +13,11 @@ const fields = Array.from(summaryList.querySelectorAll('[data-error-link]'), (li
     return {
         name,
         link,
-        controls: Array.from(form.querySelectorAll(`[name="${name}"]`)),
+        control: form.elements.namedItem(name),
         message: document.getElementById(`${name}-error`),
     };
 });
 const missingMessages = {
-    role: 'เลือกบทบาทที่ใช้เข้าสู่ระบบ',
     email: 'กรอกอีเมล',
     username: 'กรอกชื่อผู้ใช้หรืออีเมลพนักงาน',
     password: 'กรอกรหัสผ่าน',
@@ -35,13 +35,8 @@ function setPasswordVisibility(visible) {
     passwordAction.textContent = visible ? 'ซ่อน' : 'แสดง';
 }
 
-function updateSubmitLabel() {
-    const role = form.querySelector('input[name="role"]:checked');
-    submit.textContent = role?.dataset.submitLabel ?? submit.dataset.submitFallback;
-}
-
 function getFieldError(field) {
-    const validity = field.controls[0].validity;
+    const validity = field.control.validity;
 
     if (validity.valueMissing) return missingMessages[field.name];
     if (validity.typeMismatch && field.name === 'email') return 'กรอกอีเมลให้ถูกต้อง';
@@ -55,12 +50,10 @@ function showFieldError(field, message) {
     field.link.textContent = message;
     field.link.parentElement.hidden = !message;
 
-    for (const control of field.controls) {
-        if (message) {
-            control.setAttribute('aria-invalid', 'true');
-        } else {
-            control.removeAttribute('aria-invalid');
-        }
+    if (message) {
+        field.control.setAttribute('aria-invalid', 'true');
+    } else {
+        field.control.removeAttribute('aria-invalid');
     }
 }
 
@@ -71,13 +64,10 @@ function updateSummary() {
 
 passwordToggle.hidden = false;
 passwordToggle.addEventListener('click', () => setPasswordVisibility(password.type === 'password'));
-updateSubmitLabel();
 
 // Keep native validation when JavaScript is unavailable.
 form.noValidate = true;
 form.addEventListener('input', (event) => {
-    if (event.target.name === 'role') updateSubmitLabel();
-
     const field = fields.find(({ name }) => name === event.target.name);
     if (field && !field.message.hidden && !getFieldError(field)) {
         showFieldError(field, '');
@@ -120,7 +110,7 @@ window.addEventListener('pageshow', () => {
     form.removeAttribute('aria-busy');
     submit.disabled = false;
     status.textContent = '';
-    updateSubmitLabel();
+    submit.textContent = submitLabel;
 });
 
 if (!summary.hidden) summary.focus();

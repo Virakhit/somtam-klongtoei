@@ -14,7 +14,7 @@ if not exist "vendor\autoload.php" goto setup_required
 php.exe artisan db:seed --class=DemoMenuSeeder --no-interaction
 if errorlevel 1 goto failed
 
-echo Demo menu seeding complete.
+echo Demo menu, recipe, and inventory seeding complete.
 popd
 pause
 exit /b 0

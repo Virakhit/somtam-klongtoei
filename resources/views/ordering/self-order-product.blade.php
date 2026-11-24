@@ -15,25 +15,29 @@
         <span class="so-product-caption">
             <strong data-name>{{ $item->name }}</strong>
             <span class="so-product-description">{{ $item->description }}</span>
-            <span class="so-price">@if ($item->options->isNotEmpty()) <small>เริ่ม</small> @endif{{ $fromPrice }}</span>
         </span>
     </button>
-    <div class="so-product-actions">
-        <button class="so-quick-button" type="button" data-quick-add aria-label="เพิ่ม {{ $item->name }}"
-            @if($item->options->isNotEmpty()) aria-haspopup="dialog" @endif><x-back-office-icon name="plus" /></button>
-        @if ($item->options->isEmpty())
-            <div class="so-stepper" data-quick-stepper hidden>
-                <button type="button" data-quick-quantity="-1" aria-label="ลด {{ $item->name }}">−</button>
-                <output data-quick-count aria-label="จำนวน {{ $item->name }}">0</output>
-                <button type="button" data-quick-quantity="1" aria-label="เพิ่ม {{ $item->name }}">+</button>
-            </div>
-        @endif
+    <div class="so-product-bottom">
+        <span class="so-price">@if ($item->options->isNotEmpty()) <small>เริ่ม</small> @endif{{ $fromPrice }}</span>
+        <div class="so-product-actions">
+            <button class="so-quick-button" type="button" data-quick-add aria-label="เพิ่ม {{ $item->name }}"
+                @if ($item->options->isNotEmpty()) aria-haspopup="dialog" @endif><x-back-office-icon name="plus" /></button>
+            @if ($item->options->isEmpty())
+                <div class="so-stepper" data-quick-stepper hidden>
+                    <button type="button" data-quick-quantity="-1" aria-label="ลด {{ $item->name }}">−</button>
+                    <output data-quick-count aria-label="จำนวน {{ $item->name }}">0</output>
+                    <button type="button" data-quick-quantity="1" aria-label="เพิ่ม {{ $item->name }}">+</button>
+                </div>
+            @endif
+        </div>
     </div>
     <template data-product-detail>
         <img class="so-detail-photo" src="{{ $imageUrl }}" alt="" decoding="async">
         <div class="so-detail-content">
-            <h2 id="so-product-title">{{ $item->name }}</h2>
-            <p class="so-detail-price">ราคาอาหาร <strong class="so-price">{{ $price }}</strong></p>
+            <div class="so-detail-heading">
+                <h2 id="so-product-title">{{ $item->name }}</h2>
+                <p class="so-detail-price"><span class="sr-only">ราคาอาหาร</span> <strong class="so-price">{{ $price }}</strong></p>
+            </div>
             @if ($item->description)
                 <p>{{ $item->description }}</p>
             @endif

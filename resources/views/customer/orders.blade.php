@@ -24,7 +24,7 @@
         @forelse ($orders as $order)
             @php($roundIsClosed = $order->tableSession->closed_at !== null)
             <article class="customer-panel customer-order" aria-labelledby="order-title-{{ $order->id }}">
-                @include('customer.partials.order-heading', ['roundIsClosed' => $roundIsClosed])
+                @include('customer.partials.order-heading', ['roundIsClosed' => $roundIsClosed, 'showTotal' => true])
 
                 @if ($roundIsClosed)
                     <p class="customer-order__review-info customer-order__review-info--closed"><x-back-office-icon name="table" /> ปิดรอบโต๊ะแล้ว</p>
@@ -38,7 +38,7 @@
                             @include('customer.partials.order-item', ['withReview' => true])
                             @if ($item->review)
                                 <div class="customer-review-result">
-                                    <strong><x-back-office-icon name="star" /> คะแนนของคุณ {{ $item->review->rating }}/5</strong>
+                                    <strong>@include('customer.partials.stars', ['rating' => $item->review->rating]) คะแนนของคุณ {{ $item->review->rating }}/5</strong>
                                     @if ($item->review->comment)
                                         <p>{{ $item->review->comment }}</p>
                                     @endif
@@ -49,7 +49,6 @@
                         </li>
                     @endforeach
                 </ul>
-                <p class="customer-order-total"><span>ยอดออเดอร์</span><strong class="customer-amount">฿{{ number_format($order->total_satang / 100, 2) }}</strong></p>
             </article>
         @empty
             <section class="customer-panel customer-empty" aria-labelledby="customer-empty-title">
@@ -65,10 +64,28 @@
             @if ($orders->previousPageUrl())
                 <a class="customer-button customer-button--secondary" rel="prev" href="{{ $orders->previousPageUrl() }}">ก่อนหน้า</a>
             @endif
-            <span>หน้า {{ $orders->currentPage() }} จาก {{ $orders->lastPage() }}</span>
+            <span aria-current="page">หน้า {{ $orders->currentPage() }} จาก {{ $orders->lastPage() }}</span>
             @if ($orders->nextPageUrl())
                 <a class="customer-button customer-button--secondary" rel="next" href="{{ $orders->nextPageUrl() }}">ถัดไป</a>
             @endif
         </nav>
+    @endif
+
+    @if ($failedItemVisible && $errors->has('rating'))
+        <script type="module">
+            const rating = document.querySelector('[data-customer-rating-error]');
+            rating?.addEventListener('change', () => {
+                const options = rating.querySelectorAll('input[type="radio"]');
+                options.forEach((option) => {
+                    option.removeAttribute('aria-invalid');
+                    option.removeAttribute('aria-describedby');
+                });
+                rating.querySelector('.customer-field__error').hidden = true;
+
+                const feedback = document.querySelector('[data-customer-error]');
+                feedback?.querySelector('a[href="#' + options[0].id + '"]')?.closest('li')?.remove();
+                if (feedback && !feedback.querySelector('li')) feedback.hidden = true;
+            }, { once: true });
+        </script>
     @endif
 @endsection

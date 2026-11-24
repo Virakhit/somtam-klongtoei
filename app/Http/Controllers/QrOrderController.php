@@ -26,6 +26,9 @@ class QrOrderController extends Controller
             return response()->view('ordering.table-context', ['tableSession' => null], 404);
         }
 
+        session()->forget('customer_qr_menu');
+        $returnedMembership = session()->get('customer_qr_menu_return');
+
         // Persist the guest proof with the menu, before the first order can be submitted or retried.
         $attemptScope = hash('sha256', GuestOrderOwnership::hashFor($session));
         $menu = $catalog->available()->orderBy('name')->orderBy('id')->get();
@@ -33,6 +36,7 @@ class QrOrderController extends Controller
         return response()->view('ordering.self-order', [
             'tableSession' => $session,
             'attemptScope' => $attemptScope,
+            'previousDraftScope' => ($returnedMembership['token'] ?? null) === $token ? $returnedMembership['draft_scope'] : null,
             'menu' => $menu,
             'categories' => $menu->groupBy(fn ($item) => $item->category ?? '')
                 ->sortKeysUsing(fn ($a, $b) => ((string) $a === '') <=> ((string) $b === '') ?: strnatcasecmp((string) $a, (string) $b)),
@@ -41,6 +45,28 @@ class QrOrderController extends Controller
             'ordersUrl' => route('ordering.orders.index', ['token' => $token], absolute: false),
             'paymentUrl' => route('ordering.payments.show', ['token' => $token], absolute: false),
         ]);
+    }
+
+    public function membership(Request $request, string $token, string $action, TableSessionService $sessions): RedirectResponse|Response
+    {
+        $session = $sessions->resolveToken($token);
+        if ($session === null) {
+            return response()->view('ordering.table-context', ['tableSession' => null], 404);
+        }
+
+        $guestHash = GuestOrderOwnership::hashFor($session);
+        $hasOrders = Order::query()->whereBelongsTo($session)
+            ->where('guest_owner_hash', $guestHash)
+            ->whereNull('customer_user_id')
+            ->exists();
+
+        if ($hasOrders) {
+            return to_route('ordering.orders.index', $token)->with('membership_order_notice', true);
+        }
+
+        $request->session()->put('customer_qr_menu', ['token' => $token, 'draft_scope' => hash('sha256', $guestHash)]);
+
+        return to_route('customer.'.$action);
     }
 
     public function index(Request $request, string $token, TableSessionService $sessions): Response|View

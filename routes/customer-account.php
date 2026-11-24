@@ -8,7 +8,7 @@ use App\Http\Middleware\QrOrderHeaders;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('account')->name('customer.')->group(function (): void {
-    Route::middleware('guest')->group(function (): void {
+    Route::middleware(['guest', QrOrderHeaders::class])->group(function (): void {
         Route::view('register', 'customer.register')->name('register');
         Route::post('register', [AccountController::class, 'store'])->middleware('throttle:6,1,customer-register')->name('register.store');
         Route::view('login', 'customer.login')->name('login');

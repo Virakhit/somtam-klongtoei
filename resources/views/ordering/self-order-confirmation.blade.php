@@ -17,7 +17,7 @@
     </div>
     <div class="so-confirmation-actions">
         <div class="so-confirmation-claim" data-confirmation-claim @if (! $showClaim) hidden @endif>
-            <p>เก็บรายการนี้ไว้ดูย้อนหลังและกลับมารีวิวหลังปิดโต๊ะ</p>
+            <p>เก็บออเดอร์ไว้ในบัญชีสมาชิกเพื่อดูย้อนหลังและรีวิวหลังปิดโต๊ะ</p>
             <div data-confirmation-form>
                 @if ($showClaim)
                     @include('ordering.order-claim-form', ['order' => $recentOrder, 'claimButtonClass' => 'so-secondary'])

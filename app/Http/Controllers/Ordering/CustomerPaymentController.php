@@ -28,7 +28,7 @@ class CustomerPaymentController extends Controller
         $session = $this->sessions->resolveToken($token);
         abort_if($session === null, 404, self::INVALID_ROUND, self::TOKEN_HEADERS);
 
-        $quote = $this->checkout->quote($session);
+        $quote = $this->checkout->quote($session, withOrders: true);
         abort_if($quote === null, 404, self::INVALID_ROUND, self::TOKEN_HEADERS);
 
         return response()->view('ordering.payments.show', [

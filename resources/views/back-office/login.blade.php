@@ -1,16 +1,10 @@
 @php
     $employee = $employee ?? false;
     $title = $employee ? 'เข้าสู่ระบบพนักงาน' : 'เข้าสู่ระบบหลังร้าน';
-    $roles = [
-        'shop' => ['label' => 'ผู้ดูแลร้าน', 'submit' => 'เข้าสู่ระบบในฐานะผู้ดูแลร้าน'],
-        'admin' => ['label' => 'ผู้ดูแลระบบ', 'submit' => 'เข้าสู่ระบบในฐานะผู้ดูแลระบบ'],
-    ];
-    $selectedRole = old('role', 'shop');
     $identifier = $employee ? 'username' : 'email';
     $identifierValue = old($identifier, old('email'));
     $identifierError = $errors->first($identifier) ?: $errors->first('email');
     $fieldTargets = [
-        ...($employee ? [] : ['role' => 'role-shop']),
         $identifier => $identifier,
         'password' => 'password',
         'remember' => 'remember',
@@ -59,21 +53,6 @@
                     </div>
                 </div>
 
-                @unless ($employee)
-                    <fieldset class="bo-login__roles">
-                        <legend>บทบาทที่ใช้เข้าสู่ระบบ</legend>
-                        <div class="bo-login__role-options">
-                            @foreach ($roles as $value => $role)
-                                <label class="bo-login__role">
-                                    <input type="radio" id="role-{{ $value }}" name="role" value="{{ $value }}" data-submit-label="{{ $role['submit'] }}" @checked($selectedRole === $value) required aria-describedby="role-error" @error('role') aria-invalid="true" @enderror>
-                                    {{ $role['label'] }}
-                                </label>
-                            @endforeach
-                        </div>
-                        <p class="bo-login__field-error" id="role-error" @unless ($errors->has('role')) hidden @endunless>{{ $errors->first('role') }}</p>
-                    </fieldset>
-                @endunless
-
                 <div class="bo-login__field">
                     <label for="{{ $identifier }}">{{ $employee ? 'ชื่อผู้ใช้หรืออีเมลพนักงาน' : 'อีเมล' }}</label>
                     <input class="bo-login__input" id="{{ $identifier }}" name="{{ $identifier }}" type="{{ $employee ? 'text' : 'email' }}" @unless ($employee) inputmode="email" @endunless
@@ -101,7 +80,7 @@
                         <span>จดจำการเข้าสู่ระบบ</span>
                     </label>
                     <p class="bo-login__field-error" id="remember-error" @unless ($errors->has('remember')) hidden @endunless>{{ $errors->first('remember') }}</p>
-                    <button type="submit" class="bo-login__submit" data-submit-fallback="{{ $title }}">{{ $title }}</button>
+                    <button type="submit" class="bo-login__submit">{{ $title }}</button>
                 </div>
             </form>
 

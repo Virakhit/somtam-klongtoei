@@ -23,7 +23,7 @@
                         <x-back-office-icon name="user" /> ข้อมูลบัญชี
                     </a>
                     <a href="{{ route('customer.orders.index') }}" @if (request()->routeIs('customer.orders.index')) aria-current="page" @endif>
-                        <x-back-office-icon name="receipt" /> ประวัติออเดอร์
+                        <x-back-office-icon name="receipt" /> ออเดอร์ของฉัน
                     </a>
                 </nav>
             </div>

@@ -194,7 +194,6 @@ class BackOfficeAccountsTest extends TestCase
         $this->post(route($role->loginRoute().'.store'), [
             'email' => $user->email,
             'password' => 'password',
-            'role' => $role->value,
             'remember' => '1',
         ])->assertRedirect(route($role->loginRoute()))->assertSessionHasErrors('login');
 
@@ -255,7 +254,7 @@ class BackOfficeAccountsTest extends TestCase
         $shop = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
         $dashboard = route('back-office.shop');
         $login = $this->post(route('login.store'), [
-            'email' => $shop->email, 'password' => 'password', 'role' => 'shop',
+            'email' => $shop->email, 'password' => 'password',
         ])->assertRedirect($dashboard);
         $sessionName = config('session.cookie');
         $cookie = $login->getCookie($sessionName, false)->getValue();

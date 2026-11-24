@@ -3,7 +3,6 @@
 @section('content')
     @php($selection = App\Services\Reviews\OrderClaim::guestSelection())
     <div class="customer-auth">
-        @include('customer.partials.auth-visual')
         <div class="customer-auth__body">
             @include('customer.partials.auth-intro', [
                 'title' => 'เข้าสู่ระบบสมาชิก',
@@ -23,7 +22,7 @@
             @unless ($selection)
                 <div class="customer-auth__alternate">
                     <span>ยังไม่มีบัญชี?</span>
-                    <a class="customer-link" href="{{ route('customer.register') }}">สมัครสมาชิก</a>
+                    <a class="customer-button customer-button--secondary" href="{{ route('customer.register') }}">สมัครสมาชิก</a>
                 </div>
             @endunless
         </div>
