@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Promotions\PromotionService;
 use App\Services\TableSessionService;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -20,12 +21,14 @@ class CheckoutService
         private PromotionService $promotions,
     ) {}
 
-    public function quote(TableSession $tableSession): ?CheckoutQuote
+    public function quote(TableSession $tableSession, bool $withOrders = false): ?CheckoutQuote
     {
-        return DB::transaction(function () use ($tableSession): ?CheckoutQuote {
+        return DB::transaction(function () use ($tableSession, $withOrders): ?CheckoutQuote {
             $session = TableSession::query()->sharedLock()->findOrFail($tableSession->getKey());
 
-            return $session->closed_at === null ? $this->readQuote($session, CarbonImmutable::now('UTC')) : null;
+            return $session->closed_at === null
+                ? $this->readQuote($session, CarbonImmutable::now('UTC'), withOrders: $withOrders)
+                : null;
         }, 5);
     }
 
@@ -106,10 +109,25 @@ class CheckoutService
         }, 5);
     }
 
-    private function readQuote(TableSession $tableSession, CarbonImmutable $at, bool $lockPromotion = false): CheckoutQuote
-    {
-        $orders = $this->billableTotals($tableSession);
-        $subtotal = (int) $orders->subtotal_satang;
+    private function readQuote(
+        TableSession $tableSession,
+        CarbonImmutable $at,
+        bool $lockPromotion = false,
+        bool $withOrders = false,
+    ): CheckoutQuote {
+        $orders = $withOrders
+            ? $this->billableOrders($tableSession)
+                ->with(['items' => fn ($query) => $query->orderBy('id'), 'items.menuItem:id,image_path'])
+                ->orderBy('id')->get()
+            : null;
+        if ($orders === null) {
+            $totals = $this->billableTotals($tableSession);
+            $orderCount = (int) $totals->order_count;
+            $subtotal = (int) $totals->subtotal_satang;
+        } else {
+            $orderCount = $orders->count();
+            $subtotal = $orders->sum('total_satang');
+        }
         $promotionId = DB::table('payment_checkout_promotions')
             ->where('table_session_id', $tableSession->getKey())->value('promotion_id');
 
@@ -122,18 +140,25 @@ class CheckoutService
 
         return new CheckoutQuote(
             $tableSession->getKey(),
-            (int) $orders->order_count,
+            $orderCount,
             $subtotal,
             $promotion->discountSatang,
             $promotion->promotionId,
             $promotion->promotionName,
+            $orders,
         );
     }
 
     private function billableTotals(TableSession $tableSession): object
     {
-        return Order::query()->billable()->where('table_session_id', $tableSession->getKey())->toBase()
+        return $this->billableOrders($tableSession)->toBase()
             ->selectRaw('COUNT(*) AS order_count, COALESCE(SUM(total_satang), 0) AS subtotal_satang')->first();
+    }
+
+    /** @return Builder<Order> */
+    private function billableOrders(TableSession $tableSession): Builder
+    {
+        return Order::query()->billable()->where('table_session_id', $tableSession->getKey());
     }
 
     private function lockSession(TableSession $tableSession): TableSession

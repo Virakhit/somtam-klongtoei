@@ -334,8 +334,8 @@ function initMenu(root) {
             lines.clear();
             cartForm.elements.request_id.value = newRequestId();
             cartDialog.close();
-            writeSession('self-order-success:' + historyUrl, { id: result.id, total: result.total_satang });
-            window.location.assign(historyUrl + '#order-' + result.id);
+            writeSession('self-order-success:' + historyUrl, { id: result.id });
+            window.location.assign(historyUrl);
         } catch {
             message(cartError, 'ยังยืนยันไม่ได้ว่าออเดอร์ถึงร้านหรือยัง กดตรวจผลเพื่อส่งคำขอเดิมโดยไม่สร้างออเดอร์ซ้ำ', true);
         } finally {
@@ -460,36 +460,73 @@ function initMenu(root) {
 
 function initHistory(root) {
     const content = root.querySelector('[data-order-history-content]');
+    const summary = root.querySelector('[data-history-summary]');
+    const total = summary.querySelector('[data-history-total]');
+    const toolbar = root.querySelector('[data-history-toolbar]');
     const refresh = root.querySelector('[data-refresh]');
+    const refreshLabel = refresh.querySelector('[data-refresh-label]');
     const feedback = root.querySelector('[data-order-success]');
+    const feedbackTitle = feedback.querySelector('h2');
+    const reference = feedback.querySelector('[data-confirmation-reference]');
+    const claim = feedback.querySelector('[data-confirmation-claim]');
+    const claimSlot = claim.querySelector('[data-confirmation-form]');
+    const continueLink = feedback.querySelector('[data-confirmation-continue]');
+    const listHeading = root.querySelector('#so-history-list-heading');
     const error = root.querySelector('[data-history-error]');
     const url = root.dataset.historyUrl;
     const successKey = 'self-order-success:' + url;
     const success = readSession(successKey);
+    const orderId = feedback.dataset.orderId || (Number.isSafeInteger(success?.id) ? String(success.id) : '');
+    const findOrder = (id) => id ? content.querySelector('#order-' + id) : null;
     let refreshing = false;
     let closed = false;
 
+    function syncClaim(row) {
+        const form = row?.querySelector('[data-order-claim]');
+        if (!form) {
+            if (claim.contains(document.activeElement)) continueLink.focus();
+            claimSlot.replaceChildren();
+            claim.hidden = true;
+        } else if (claimSlot.firstElementChild?.getAttribute('action') === form.getAttribute('action')) {
+            claimSlot.firstElementChild.elements._token.value = form.elements._token.value;
+        } else {
+            const copy = form.cloneNode(true);
+            copy.querySelector('button').className = 'so-secondary';
+            claimSlot.replaceChildren(copy);
+            claim.hidden = false;
+        }
+    }
+
     refresh.hidden = false;
-    if (Number.isSafeInteger(success?.id) && Number.isSafeInteger(success?.total) &&
-        root.querySelector('#order-' + success.id)) {
-        message(feedback, 'ส่งออเดอร์ #' + success.id + ' แล้ว · ยอดอาหาร ' + baht(success.total), true);
+    const recent = findOrder(orderId);
+    if (recent) {
+        feedback.dataset.orderId = orderId;
+        reference.textContent = 'ออเดอร์ #' + orderId + ' · ยอดอาหาร ' + recent.dataset.orderAmount;
+        syncClaim(recent);
+        feedback.hidden = false;
+        feedbackTitle.focus();
     }
     writeSession(successKey, null);
 
-    async function refreshOrders() {
-        if (refreshing || closed || content.contains(document.activeElement)) return;
+    async function refreshOrders(manual = false) {
+        if (refreshing || closed) return;
         refreshing = true;
-        refresh.textContent = 'กำลังอัปเดต…';
+        if (manual) refreshLabel.textContent = 'กำลังอัปเดต…';
         refresh.setAttribute('aria-disabled', 'true');
         content.setAttribute('aria-busy', 'true');
         try {
-            const response = await fetch(url, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000) });
+            const response = await fetch(url, {
+                headers: { 'X-Order-History-Refresh': '1' },
+                cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000),
+            });
             if (response.status === 404) {
                 closed = true;
                 content.replaceChildren();
                 feedback.hidden = true;
+                claimSlot.replaceChildren();
                 message(error);
-                refresh.hidden = true;
+                summary.hidden = true;
+                toolbar.hidden = true;
                 root.querySelector('[data-payment-link]').hidden = true;
                 const notice = root.querySelector('[data-history-closed]');
                 notice.hidden = false;
@@ -497,24 +534,33 @@ function initHistory(root) {
                 return;
             }
             if (!response.ok) throw new Error('Could not load orders');
-            const incoming = new DOMParser().parseFromString(await response.text(), 'text/html')
-                .querySelector('[data-order-history-content]');
-            if (!incoming) throw new Error('Missing order list');
-            if (!content.contains(document.activeElement) && incoming.innerHTML !== content.innerHTML) {
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const incoming = page.querySelector('[data-order-history-content]');
+            const incomingTotal = page.querySelector('[data-history-total]');
+            if (!incoming || !incomingTotal) throw new Error('Missing order history');
+            if (incoming.innerHTML !== content.innerHTML) {
+                const active = content.contains(document.activeElement) ? document.activeElement : null;
+                const activeOrder = active?.closest('.so-history-order')?.id;
                 content.replaceChildren(...incoming.childNodes);
+                if (active) {
+                    const next = activeOrder && content.querySelector('#' + activeOrder + ' [data-order-claim] button');
+                    (next || listHeading).focus({ preventScroll: true });
+                }
             }
+            if (!feedback.hidden) syncClaim(findOrder(orderId));
+            if (incomingTotal.textContent !== total.textContent) total.textContent = incomingTotal.textContent;
             message(error);
         } catch {
             message(error, 'ยังอัปเดตสถานะไม่ได้ กรุณาลองอีกครั้ง');
         } finally {
             refreshing = false;
-            refresh.textContent = 'อัปเดตสถานะ';
+            if (manual) refreshLabel.textContent = 'อัปเดตสถานะ';
             refresh.removeAttribute('aria-disabled');
             content.setAttribute('aria-busy', 'false');
         }
     }
 
-    refresh.addEventListener('click', refreshOrders);
+    refresh.addEventListener('click', () => void refreshOrders(true));
     window.setInterval(() => {
         if (!document.hidden) void refreshOrders();
     }, 8000);

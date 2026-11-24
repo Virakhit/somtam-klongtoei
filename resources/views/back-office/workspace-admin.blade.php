@@ -6,12 +6,27 @@
 <header class="overview-heading">
     <div>
         <h1>ภาพรวมระบบ</h1>
-        <p>ติดตามข้อผิดพลาดและจัดการบัญชีหลังร้าน</p>
+        <p>จัดการงานหน้าร้าน ติดตามข้อผิดพลาด และดูแลบัญชี</p>
     </div>
-    <a href="{{ route('back-office.accounts.index') }}" class="overview-button overview-button--primary">
+    <a href="{{ route('back-office.accounts.index') }}" class="overview-button overview-button--secondary">
         <x-back-office-icon name="users" /> จัดการบัญชี
     </a>
 </header>
+
+<nav class="overview-section" aria-labelledby="admin-shortcuts-heading">
+    <h2 id="admin-shortcuts-heading">ทางลัดหน้าร้าน</h2>
+
+    <div class="overview-admin-shortcuts">
+        <x-dashboard-action :href="route('back-office.tables.index', ['status' => 'available'])" label="เปิดโต๊ะ" icon="table" :primary="true">
+            เลือกโต๊ะว่าง
+        </x-dashboard-action>
+        <x-dashboard-action :href="route('back-office.payments.index')" label="ชำระเงิน" icon="wallet" class="overview-admin-shortcuts__payment">
+            เลือกโต๊ะเพื่อคิดเงิน
+        </x-dashboard-action>
+        <x-dashboard-action :href="route('back-office.orders.index')" label="ออเดอร์ / POS" icon="receipt" />
+        <x-dashboard-action :href="route('back-office.kitchen.index')" label="จอครัว" icon="kitchen" />
+    </div>
+</nav>
 
 <section class="overview-section" aria-labelledby="monitoring-heading">
     <header class="overview-section__head">

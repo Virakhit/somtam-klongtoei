@@ -4,15 +4,22 @@ namespace App\Http\Controllers\BackOffice;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveShopSettingsRequest;
+use App\Models\ShopPaymentSetting;
 use App\Models\ShopSetting;
-use Illuminate\Contracts\View\View;
+use App\Services\Payments\ShopPaymentQr;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
 
 class ShopSettingsController extends Controller
 {
-    public function index(): View
+    public function index(ShopPaymentQr $qr): Response
     {
-        return view('back-office.settings.index');
+        $settings = ShopPaymentSetting::current();
+
+        return response()->view('back-office.settings.index', [
+            'settings' => $settings,
+            'qrUrl' => $qr->url($settings),
+        ], headers: ['Cache-Control' => 'no-store, private']);
     }
 
     public function update(SaveShopSettingsRequest $request): RedirectResponse
@@ -29,6 +36,7 @@ class ShopSettingsController extends Controller
             array_keys($profile),
         );
 
-        return to_route('back-office.settings.index')->with('status', 'บันทึกการตั้งค่าร้านแล้ว');
+        return redirect(route('back-office.settings.index').'#shop-settings-profile')
+            ->with('shop_profile_status', 'บันทึกการตั้งค่าร้านแล้ว');
     }
 }

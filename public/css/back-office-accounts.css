@@ -69,6 +69,17 @@
     overflow-wrap: anywhere;
 }
 
+.accounts-list-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.accounts-create { max-inline-size: 44rem; }
+.accounts-identifier { color: var(--accounts-green-dark); overflow-wrap: anywhere; }
+
 .accounts-panel {
     min-inline-size: 0;
     border: 1px solid var(--accounts-line);

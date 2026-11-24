@@ -5,6 +5,9 @@
     $showCreateModal = $canCreateMenu && ! $editMenuItem && $errors->any() && old('_menu_modal') === '1';
     $statusLabels = ['all' => 'เมนูทั้งหมด', 'available' => 'เปิดขาย', 'unavailable' => 'ปิดขาย', 'archived' => 'เก็บแล้ว'];
     $status = is_string($status) && array_key_exists($status, $statusLabels) ? $status : 'all';
+    $isTable = request()->query('view') === 'table';
+    $viewParams = $isTable ? ['view' => 'table'] : [];
+    $switchParams = request()->only(['status', 'q', 'category', 'page']);
 @endphp
 
 @section('menu-head')
@@ -32,12 +35,14 @@
 
     <section class="menu-list-panel" aria-label="รายการเมนูอาหาร" data-menu-list data-current-page="{{ $items->currentPage() }}"
         data-last-page="{{ $items->lastPage() }}" data-page-url="{{ $items->url(1) }}">
-        <nav class="menu-filters" aria-label="กรองตามสถานะการขาย">
-            @foreach ($statusLabels as $value => $label)
-                <a href="{{ route('back-office.menu.index', $value === 'all' ? [] : ['status' => $value]) }}"
-                    data-menu-status-link @if ($status === $value) aria-current="page" @endif>{{ $label }}</a>
-            @endforeach
-        </nav>
+        <div class="menu-catalog-toolbar">
+            <nav class="menu-filters" aria-label="กรองตามสถานะการขาย">
+                @foreach ($statusLabels as $value => $label)
+                    <a href="{{ route('back-office.menu.index', $value === 'all' ? $viewParams : $viewParams + ['status' => $value]) }}"
+                        data-menu-filter-link @if ($status === $value) aria-current="page" @endif>{{ $label }}</a>
+                @endforeach
+            </nav>
+        </div>
 
         @if ($items->isNotEmpty())
             <div class="menu-search" role="search" aria-label="ค้นหาเมนูในสถานะที่เลือก" data-menu-search-controls hidden>
@@ -51,26 +56,42 @@
                 </label>
                 <button class="menu-button menu-button--quiet" type="button" data-menu-clear disabled>ล้างการค้นหา</button>
             </div>
-            <p class="menu-results" role="status" data-menu-results data-count="{{ number_format($items->total()) }}">{{ number_format($items->total()) }} รายการ</p>
         @endif
+        <div class="menu-results-bar">
+            @if ($items->isNotEmpty())
+                <p class="menu-results" role="status" data-menu-results data-count="{{ number_format($items->total()) }}">{{ number_format($items->total()) }} รายการ</p>
+            @endif
+            <nav class="menu-view-switch" aria-label="มุมมองรายการเมนู">
+                <a href="{{ route('back-office.menu.index', $switchParams) }}" data-menu-filter-link @if (! $isTable) aria-current="page" @endif>การ์ด</a>
+                <a href="{{ route('back-office.menu.index', $switchParams + ['view' => 'table']) }}" data-menu-filter-link @if ($isTable) aria-current="page" @endif>ตาราง</a>
+            </nav>
+        </div>
 
         <div class="menu-list-content" data-menu-list-content @if ($items->isEmpty()) hidden @endif>
-            <table class="menu-table" role="table" aria-label="เมนู ราคา และสถานะขาย">
-                <thead role="rowgroup">
-                    <tr role="row">
-                        <th scope="col" role="columnheader">เมนูอาหาร</th>
-                        <th scope="col" role="columnheader">หมวดอาหาร</th>
-                        <th scope="col" class="menu-table__price" role="columnheader">ราคา (บาท)</th>
-                        <th scope="col" role="columnheader">สถานะ</th>
-                        <th scope="col" role="columnheader">จัดการ</th>
-                    </tr>
-                </thead>
-                <tbody role="rowgroup" data-menu-rows>
+            @if ($isTable)
+                <table class="menu-table" role="table" aria-label="เมนู ราคา และสถานะขาย">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader">เมนูอาหาร</th>
+                            <th scope="col" role="columnheader">หมวดอาหาร</th>
+                            <th scope="col" class="menu-table__price" role="columnheader">ราคา (บาท)</th>
+                            <th scope="col" role="columnheader">สถานะ</th>
+                            <th scope="col" role="columnheader">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody role="rowgroup" data-menu-rows>
+                        @foreach ($items as $item)
+                            @include('back-office.menu.list-row')
+                        @endforeach
+                    </tbody>
+                </table>
+            @else
+                <ul class="menu-grid" role="list" data-menu-rows>
                     @foreach ($items as $item)
-                        @include('back-office.menu.list-row')
+                        @include('back-office.menu.grid-card', ['priority' => $loop->first])
                     @endforeach
-                </tbody>
-            </table>
+                </ul>
+            @endif
         </div>
 
         @if ($items->isEmpty())
@@ -82,7 +103,7 @@
                 @else
                     <h2>ไม่มีเมนูในหน้านี้</h2>
                     <p>เลือกสถานะอื่นหรือกลับไปดูเมนูทั้งหมด</p>
-                    <a class="menu-button" href="{{ route('back-office.menu.index') }}">ดูเมนูทั้งหมด</a>
+                    <a class="menu-button" href="{{ route('back-office.menu.index', $viewParams) }}">ดูเมนูทั้งหมด</a>
                 @endif
             </div>
         @endif
@@ -111,7 +132,10 @@
             @if ($showCreateModal) open @endif>
             <header class="menu-dialog__heading">
                 <h2 id="menu-create-title">เพิ่มเมนู</h2>
-                <a class="menu-button menu-button--quiet" href="{{ request()->fullUrl() }}" data-menu-dialog-close>ปิด</a>
+                <div class="menu-actions">
+                    <a class="menu-button menu-button--quiet" href="{{ route('back-office.menu.create') }}" data-menu-leave>เปิดฟอร์มเต็ม</a>
+                    <a class="menu-button menu-button--quiet" href="{{ request()->fullUrl() }}" data-menu-dialog-close>ปิด</a>
+                </div>
             </header>
             <div class="menu-dialog__body">
                 @if ($showCreateModal)
@@ -130,7 +154,11 @@
                 data-menu-edit-item="{{ $editMenuItem?->id }}" @if ($editMenuItem) open @endif>
                 <header class="menu-dialog__heading">
                     <h2 id="menu-edit-title">แก้ไขเมนู</h2>
-                    <a class="menu-button menu-button--quiet" href="{{ request()->fullUrl() }}" data-menu-dialog-close>ปิด</a>
+                    <div class="menu-actions">
+                        <a class="menu-button menu-button--quiet" data-menu-full-edit data-menu-leave
+                            @if ($editMenuItem) href="{{ route('back-office.menu.edit', $editMenuItem) }}" @else hidden @endif>เปิดฟอร์มเต็ม</a>
+                        <a class="menu-button menu-button--quiet" href="{{ request()->fullUrl() }}" data-menu-dialog-close>ปิด</a>
+                    </div>
                 </header>
                 <div class="menu-dialog__body" data-menu-edit-content>
                     @if ($editMenuItem)

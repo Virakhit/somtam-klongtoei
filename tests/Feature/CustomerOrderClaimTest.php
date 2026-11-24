@@ -46,11 +46,46 @@ class CustomerOrderClaimTest extends TestCase
         return route('ordering.orders.claim', [$this->round->qr_token, $order]);
     }
 
+    public function test_recent_confirmation_is_matched_to_guest_history_and_only_shown_once(): void
+    {
+        $item = MenuItem::create(['name' => 'เมนูทดสอบ', 'price_satang' => 6500]);
+        $history = route('ordering.orders.index', $this->round->qr_token);
+
+        $response = $this->postJson(route('ordering.orders.store', $this->round->qr_token), [
+            'request_id' => (string) Str::uuid(),
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 2]],
+        ])->assertCreated();
+        $order = Order::findOrFail($response->json('id'));
+
+        $this->get($history, ['X-Order-History-Refresh' => '1'])->assertOk()
+            ->assertSee('data-order-id=""', false);
+        $this->get($history)->assertOk()->assertSee('data-order-id="'.$order->id.'"', false)
+            ->assertSee('ยอดอาหาร ฿130.00')
+            ->assertSee(route('ordering.orders.claim', [$this->round->qr_token, $order], absolute: false));
+        $this->get($history)->assertOk()->assertSee('data-order-id=""', false)
+            ->assertSee('เก็บออเดอร์ไว้ดูย้อนหลัง');
+        $this->assertNull($order->refresh()->customer_user_id);
+
+        $this->withSession([
+            'qr_order_owner_secret' => bin2hex(random_bytes(32)),
+            'recent_qr_order' => ['round' => $this->round->id, 'id' => $order->id],
+        ])->get($history)->assertOk()->assertSee('data-order-id=""', false)
+            ->assertDontSee('data-order-claim', false);
+        $this->post($this->select($order))->assertNotFound()->assertDontSee('เมนูทดสอบ');
+    }
+
     public function test_only_selected_order_crosses_registration_and_requires_a_second_explicit_confirmation(): void
     {
         $first = $this->place('รายการที่เลือก');
         $other = $this->place('รายการที่ไม่ได้เลือก');
         $this->post($this->select($first))->assertRedirect(route('customer.login'));
+        foreach (['customer.login', 'customer.register'] as $route) {
+            $this->get(route($route))->assertOk()
+                ->assertSee('ออเดอร์ #'.$first->id.' รอยืนยัน')
+                ->assertSee('สมัครสมาชิก')
+                ->assertSee('เข้าสู่ระบบ')
+                ->assertSee('ยืนยันก่อนปิดรอบโต๊ะ');
+        }
         $guestSessionId = Session::getId();
         $this->post('/account/register', [
             'name' => 'สมาชิก', 'email' => 'new@example.test',

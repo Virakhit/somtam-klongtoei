@@ -31,7 +31,7 @@ class ShopSettingsTest extends TestCase
             'opening_hours' => 'ทุกวัน 11:00–22:00',
         ];
 
-        $this->put($url, $profile)->assertRedirect($url)->assertSessionHas('status');
+        $this->put($url, $profile)->assertRedirect($url.'#shop-settings-profile')->assertSessionHas('shop_profile_status');
         $this->get($url)->assertOk()->assertSee($profile['name']);
         $this->assertDatabaseHas('shop_settings', $profile);
 
@@ -41,7 +41,7 @@ class ShopSettingsTest extends TestCase
         $this->get(route('ordering.payments.show', $round->qr_token))->assertOk()->assertSee($profile['name']);
 
         $this->actingAs($admin)->put($url, ['name' => 'ส้มตำคลองเตย', 'phone' => '', 'address' => '', 'opening_hours' => ''])
-            ->assertRedirect($url);
+            ->assertRedirect($url.'#shop-settings-profile');
         $this->assertDatabaseCount('shop_settings', 1);
         $this->get($customerUrl)->assertOk()->assertSee('ส้มตำคลองเตย')->assertDontSee($profile['phone']);
     }
@@ -74,7 +74,8 @@ class ShopSettingsTest extends TestCase
             'phone' => 'abc',
             'address' => ['invalid'],
             'opening_hours' => str_repeat('a', 256),
-        ])->assertRedirect($url)->assertSessionHasErrors(['name', 'phone', 'address', 'opening_hours']);
+        ])->assertRedirect($url.'#shop-settings-profile')
+            ->assertSessionHasErrors(['name', 'phone', 'address', 'opening_hours'], null, 'shopProfile');
 
         $this->withCookie(config('session.cookie'), session()->getId())
             ->get($url)->assertOk()->assertSee('กรุณากรอกชื่อร้าน');

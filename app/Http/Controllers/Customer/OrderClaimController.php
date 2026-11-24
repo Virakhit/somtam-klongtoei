@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
 use App\Services\Reviews\OrderClaim;
+use App\Services\Reviews\OrderClaimUnavailable;
 use App\Services\TableSessionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ class OrderClaimController extends Controller
         $member = $request->user();
         abort_if($member && ! $member->can('access-customer-account'), 403);
         $round = $sessions->resolveToken($token);
-        abort_if($round === null, 404);
+        throw_if($round === null, new OrderClaimUnavailable(404, 'รอบโต๊ะนี้ปิดแล้ว หรือ QR ใช้งานไม่ได้'));
 
         return $claim->select($round, $order, $member);
     }

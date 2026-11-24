@@ -6,14 +6,17 @@
         'admin' => ['label' => 'ผู้ดูแลระบบ', 'submit' => 'เข้าสู่ระบบในฐานะผู้ดูแลระบบ'],
     ];
     $selectedRole = old('role', 'shop');
+    $identifier = $employee ? 'username' : 'email';
+    $identifierValue = old($identifier, old('email'));
+    $identifierError = $errors->first($identifier) ?: $errors->first('email');
     $fieldTargets = [
         ...($employee ? [] : ['role' => 'role-shop']),
-        'email' => 'email',
+        $identifier => $identifier,
         'password' => 'password',
         'remember' => 'remember',
     ];
     $failedLogin = $errors->has('login');
-    $hasFieldErrors = $errors->hasAny(array_keys($fieldTargets));
+    $hasFieldErrors = $identifierError !== '' || $errors->hasAny(array_keys($fieldTargets));
 @endphp
 
 <x-back-office-layout :title="$title" body-class="back-office-login-page">
@@ -47,8 +50,9 @@
                         <p id="login-auth-error" @unless ($failedLogin) hidden @endunless>{{ $errors->first('login') }}</p>
                         <ul @unless ($hasFieldErrors) hidden @endunless data-field-summary>
                             @foreach ($fieldTargets as $field => $target)
-                                <li @unless ($errors->has($field)) hidden @endunless>
-                                    <a href="#{{ $target }}" data-error-link="{{ $field }}">{{ $errors->first($field) }}</a>
+                                @php($fieldError = $field === $identifier ? $identifierError : $errors->first($field))
+                                <li @unless ($fieldError) hidden @endunless>
+                                    <a href="#{{ $target }}" data-error-link="{{ $field }}">{{ $fieldError }}</a>
                                 </li>
                             @endforeach
                         </ul>
@@ -71,9 +75,11 @@
                 @endunless
 
                 <div class="bo-login__field">
-                    <label for="email">{{ $employee ? 'อีเมลพนักงาน' : 'อีเมล' }}</label>
-                    <input class="bo-login__input" id="email" name="email" type="email" inputmode="email" autocomplete="username" enterkeyhint="next" autocapitalize="none" spellcheck="false" maxlength="255" value="{{ is_string(old('email')) ? old('email') : '' }}" required aria-describedby="email-error" @error('email') aria-invalid="true" @enderror>
-                    <p class="bo-login__field-error" id="email-error" @unless ($errors->has('email')) hidden @endunless>{{ $errors->first('email') }}</p>
+                    <label for="{{ $identifier }}">{{ $employee ? 'ชื่อผู้ใช้หรืออีเมลพนักงาน' : 'อีเมล' }}</label>
+                    <input class="bo-login__input" id="{{ $identifier }}" name="{{ $identifier }}" type="{{ $employee ? 'text' : 'email' }}" @unless ($employee) inputmode="email" @endunless
+                        autocomplete="username" enterkeyhint="next" autocapitalize="none" spellcheck="false" maxlength="255"
+                        value="{{ is_string($identifierValue) ? $identifierValue : '' }}" required aria-describedby="{{ $identifier }}-error" @if ($identifierError) aria-invalid="true" @endif>
+                    <p class="bo-login__field-error" id="{{ $identifier }}-error" @unless ($identifierError) hidden @endunless>{{ $identifierError }}</p>
                 </div>
 
                 <div class="bo-login__field">

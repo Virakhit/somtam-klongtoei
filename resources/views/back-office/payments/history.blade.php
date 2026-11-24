@@ -3,7 +3,9 @@
 
 <section class="payment-panel payment-history" aria-labelledby="payment-history-heading">
     <header class="payment-history-heading">
-        <h2 id="payment-history-heading" tabindex="-1">รายการยืนยันล่าสุด</h2>
+        <h2 id="payment-history-heading" class="payment-section-title">
+            <x-back-office-icon name="history" /> รายการยืนยันล่าสุด
+        </h2>
     </header>
 
     @if ($recentPayments->isEmpty())
@@ -29,7 +31,12 @@
                                     {{ $payment->tableSession->table->name }} · #{{ $payment->table_session_id }}
                                 </a>
                             </th>
-                            <td>{{ $payment->payment_method === PaymentMethod::Cash ? 'เงินสด' : 'โอน QR' }}</td>
+                            <td>
+                                <span class="payment-history-method">
+                                    <x-back-office-icon :name="$payment->payment_method === PaymentMethod::Cash ? 'cash' : 'qr'" />
+                                    {{ $payment->payment_method === PaymentMethod::Cash ? 'เงินสด' : 'โอน QR' }}
+                                </span>
+                            </td>
                             <td class="payment-number">{{ CheckoutQuote::baht($payment->net_satang) }}</td>
                             <td class="payment-number">{{ CheckoutQuote::baht($payment->discount_satang) }}</td>
                             <td>{{ $payment->confirmer->name }}</td>

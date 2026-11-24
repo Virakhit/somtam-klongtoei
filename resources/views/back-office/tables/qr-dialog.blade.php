@@ -2,6 +2,11 @@
     $shopName = $shopProfile->displayName();
     $tableName = $tableSession->table->name;
     $tableLabel = str_starts_with($tableName, 'โต๊ะ') ? $tableName : 'โต๊ะ '.$tableName;
+    $orderRouteParameters = ['token' => $tableSession->qr_token];
+    $devOrigin = app()->environment('local', 'testing') ? config('dev.origin') : null;
+    $orderUrl = $devOrigin
+        ? $devOrigin.route('ordering.tables.resolve', $orderRouteParameters, absolute: false)
+        : route('ordering.tables.resolve', $orderRouteParameters);
 @endphp
 
 <link rel="stylesheet" href="{{ asset('css/back-office-table-qr.css') }}">
@@ -43,7 +48,7 @@
 
             <div class="table-qr-workspace__links">
                 <button class="table-qr-control table-qr-control--link" type="button" title="เลือกบันทึกเป็น PDF ในหน้าต่างพิมพ์" data-table-qr-pdf disabled>จัดหน้า PDF</button>
-                <a class="table-qr-control table-qr-control--link" href="{{ route('ordering.tables.resolve', ['token' => $tableSession->qr_token]) }}" rel="noreferrer" data-table-order-link>เปิดลิงก์สั่งอาหาร</a>
+                <a class="table-qr-control table-qr-control--link" href="{{ $orderUrl }}" rel="noreferrer" data-table-order-link>เปิดลิงก์สั่งอาหาร</a>
             </div>
         </div>
     </div>

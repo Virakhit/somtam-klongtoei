@@ -2,10 +2,15 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
-
-class SaveShopSettingsRequest extends FormRequest
+class SaveShopSettingsRequest extends ShopSettingsFormRequest
 {
+    protected $errorBag = 'shopProfile';
+
+    protected function getRedirectUrl(): string
+    {
+        return route('back-office.settings.index').'#shop-settings-profile';
+    }
+
     public function rules(): array
     {
         return [

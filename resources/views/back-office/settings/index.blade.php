@@ -9,13 +9,14 @@
     ];
     $saved = ['name' => $shopProfile->displayName()];
     $values = $invalid = [];
+    $profileErrors = $errors->getBag('shopProfile');
 
-    foreach ($fields as $field => $settings) {
+    foreach (array_keys($fields) as $field) {
         $saved[$field] ??= $shopProfile->{$field} ?? '';
-        $value = old($field, $saved[$field]);
+        $value = old('shopProfile.'.$field, $saved[$field]);
         $values[$field] = is_string($value) ? $value : '';
-        if ($errors->has($field)) {
-            $invalid[$field] = $errors->first($field);
+        if ($profileErrors->has($field)) {
+            $invalid[$field] = $profileErrors->first($field);
         }
     }
 @endphp
@@ -23,7 +24,9 @@
 <x-back-office-workspace title="ตั้งค่าร้าน">
     <x-slot:head>
         <link rel="stylesheet" href="{{ asset('css/back-office-settings.css') }}">
+        <link rel="stylesheet" href="{{ asset('css/shop-payment-settings.css') }}">
         <script src="{{ asset('js/back-office-settings.js') }}" defer></script>
+        <script src="{{ asset('js/shop-payment-settings.js') }}" defer></script>
     </x-slot:head>
 
     <div class="shop-settings" data-shop-settings>
@@ -31,65 +34,78 @@
         <header class="workspace-heading">
             <div>
                 <h1>ตั้งค่าร้าน</h1>
-                <p>แก้ข้อมูลที่ลูกค้าเห็นในหน้าสั่งอาหารผ่าน QR แล้วกดบันทึก</p>
+                <p>แก้ข้อมูลร้านและช่องทางรับเงินที่ลูกค้าเห็น แล้วบันทึกทีละส่วน</p>
             </div>
         </header>
 
-        @if (session('status'))
-            <div class="workspace-feedback shop-settings-feedback shop-settings-feedback--success" role="status" tabindex="-1" data-settings-feedback>
-                <x-back-office-icon name="info" />
-                <p><strong>{{ session('status') }}</strong> ข้อมูลล่าสุดแสดงในหน้าสั่งอาหารแล้ว</p>
-            </div>
-        @endif
+        <nav class="shop-settings-jump" aria-label="ไปยังส่วนตั้งค่า">
+            <a href="#shop-settings-profile">ข้อมูลร้าน</a>
+            <a href="#shop-payments">วิธีชำระเงิน</a>
+            <a href="#shop-pay-qr">QR รับเงิน</a>
+            <a href="#shop-pay-bank">บัญชีธนาคาร</a>
+        </nav>
 
-        @if ($invalid)
-            <section class="workspace-feedback workspace-feedback--error shop-settings-feedback shop-settings-feedback--error"
-                role="alert" aria-labelledby="shop-settings-error-title" tabindex="-1" data-settings-feedback data-settings-error-summary>
-                <h2 id="shop-settings-error-title">ยังไม่ได้บันทึก กรุณาแก้ไขข้อมูล</h2>
-                <ul>
-                    @foreach ($invalid as $field => $message)
-                        <li data-settings-error-link="{{ $field }}">
-                            <a href="#shop-{{ $field }}">{{ $fields[$field]['label'] }} · {{ $message }}</a>
-                        </li>
-                    @endforeach
-                </ul>
-            </section>
-        @endif
+        <section class="shop-settings-profile" aria-labelledby="shop-settings-profile">
+            <h2 id="shop-settings-profile" tabindex="-1">ข้อมูลร้าน</h2>
 
-        <div class="shop-settings-grid">
-            <form class="shop-settings-panel shop-settings-form" method="post"
-                action="{{ route('back-office.settings.update') }}" data-shop-settings-form>
-                @csrf
-                @method('PUT')
+            @if (session('shop_profile_status'))
+                <div class="workspace-feedback shop-settings-feedback shop-settings-feedback--success" role="status" tabindex="-1" data-settings-feedback>
+                    <x-back-office-icon name="info" />
+                    <p><strong>{{ session('shop_profile_status') }}</strong> ข้อมูลล่าสุดแสดงในหน้าสั่งอาหารแล้ว</p>
+                </div>
+            @endif
 
-                <section class="shop-settings-section" aria-labelledby="shop-settings-identity">
-                    <h2 id="shop-settings-identity">ชื่อที่ใช้แสดง</h2>
-                    <p>แสดงในระบบหลังร้านและหน้าสั่งอาหารของลูกค้า</p>
-                    @include('back-office.settings.field', ['field' => 'name'])
-                </section>
-
-                <section class="shop-settings-section" aria-labelledby="shop-settings-contact">
-                    <h2 id="shop-settings-contact">ข้อมูลติดต่อและเวลาเปิด</h2>
-                    <p>ลูกค้าเปิดดูได้ในส่วน “ข้อมูลร้าน”</p>
-                    <div class="shop-settings-contact">
-                        @foreach (['phone', 'address', 'opening_hours'] as $field)
-                            @include('back-office.settings.field', ['field' => $field])
+            @if ($invalid)
+                <section class="workspace-feedback workspace-feedback--error shop-settings-feedback shop-settings-feedback--error"
+                    role="alert" aria-labelledby="shop-settings-error-title" tabindex="-1" data-settings-feedback data-settings-error-summary>
+                    <h3 id="shop-settings-error-title">ยังไม่ได้บันทึก กรุณาแก้ไขข้อมูล</h3>
+                    <ul>
+                        @foreach ($invalid as $field => $message)
+                            <li data-settings-error-link="{{ $field }}">
+                                <a href="#shop-{{ $field }}">{{ $fields[$field]['label'] }} · {{ $message }}</a>
+                            </li>
                         @endforeach
-                    </div>
+                    </ul>
                 </section>
+            @endif
 
-                <footer class="shop-settings-actions">
-                    <p class="shop-settings-state" role="status" data-settings-state></p>
-                    <div class="shop-settings-buttons">
-                        <a class="workspace-button workspace-button--secondary"
-                            href="{{ route(auth()->user()->back_office_role->dashboardRoute()) }}">กลับภาพรวม</a>
-                        <button class="workspace-button shop-settings-save" type="submit"
-                            data-settings-save>บันทึก</button>
-                    </div>
-                </footer>
-            </form>
+            <div class="shop-settings-grid">
+                <form class="shop-settings-panel shop-settings-form" method="post"
+                    action="{{ route('back-office.settings.update') }}" data-shop-settings-form data-settings-draft-label="ข้อมูลร้าน">
+                    @csrf
+                    @method('PUT')
 
-            @include('back-office.settings.reference')
-        </div>
+                    <section class="shop-settings-section" aria-labelledby="shop-settings-identity">
+                        <h3 id="shop-settings-identity">ชื่อที่ใช้แสดง</h3>
+                        <p>แสดงในระบบหลังร้านและหน้าสั่งอาหารของลูกค้า</p>
+                        @include('back-office.settings.field', ['field' => 'name'])
+                    </section>
+
+                    <section class="shop-settings-section" aria-labelledby="shop-settings-contact">
+                        <h3 id="shop-settings-contact">ข้อมูลติดต่อและเวลาเปิด</h3>
+                        <p>ลูกค้าเปิดดูได้ในส่วน “ข้อมูลร้าน”</p>
+                        <div class="shop-settings-contact">
+                            @foreach (['phone', 'address', 'opening_hours'] as $field)
+                                @include('back-office.settings.field', ['field' => $field])
+                            @endforeach
+                        </div>
+                    </section>
+
+                    <footer class="shop-settings-actions">
+                        <p class="shop-settings-state" role="status" data-settings-state></p>
+                        <div class="shop-settings-buttons">
+                            <a class="workspace-button workspace-button--secondary"
+                                href="{{ route(auth()->user()->back_office_role->dashboardRoute()) }}">กลับภาพรวม</a>
+                            <button class="workspace-button shop-settings-save" type="submit"
+                                data-settings-save>บันทึก</button>
+                        </div>
+                    </footer>
+                </form>
+
+                @include('back-office.settings.reference')
+            </div>
+        </section>
+
+        @include('back-office.settings.payments.index')
     </div>
 </x-back-office-workspace>

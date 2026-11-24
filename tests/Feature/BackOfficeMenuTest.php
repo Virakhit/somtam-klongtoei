@@ -26,6 +26,26 @@ class BackOfficeMenuTest extends TestCase
         $this->actingAs(User::factory()->create())->get(route('back-office.menu.index'))->assertForbidden();
     }
 
+    public function test_grid_is_rendered_by_default_and_explicit_table_view_survives_pagination_and_status_links(): void
+    {
+        $this->actingAs(User::factory()->create(['back_office_role' => BackOfficeRole::Employee]));
+        for ($number = 1; $number <= 21; $number++) {
+            MenuItem::create(['name' => sprintf('เมนู %02d', $number), 'price_satang' => 6500]);
+        }
+
+        $this->get(route('back-office.menu.index'))->assertOk()
+            ->assertSee('class="menu-grid"', false)->assertDontSee('class="menu-table"', false)
+            ->assertSee('เมนู 01');
+
+        $this->get(route('back-office.menu.index', ['view' => 'table']))->assertOk()
+            ->assertSee('class="menu-table"', false)->assertDontSee('class="menu-grid"', false)
+            ->assertSee(route('back-office.menu.index', ['view' => 'table', 'status' => 'available']))
+            ->assertSee(route('back-office.menu.index', ['view' => 'table', 'page' => 2]));
+
+        $this->get(route('back-office.menu.index', ['page' => 2]))->assertOk()
+            ->assertSee('class="menu-grid"', false)->assertSee('เมนู 21');
+    }
+
     public function test_employee_can_read_and_toggle_sale_status_but_cannot_manage_menu_details(): void
     {
         $menu = MenuItem::create(['name' => 'ตำปู', 'price_satang' => 5500]);

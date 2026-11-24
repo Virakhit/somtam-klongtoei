@@ -77,6 +77,7 @@ class CustomerSelfOrderTest extends TestCase
         $legacy->update(['guest_owner_hash' => null]);
         $this->postJson($store, $legacyPayload)->assertConflict()->assertJsonMissingPath('id');
         $this->get($url)->assertOk()->assertSee('ออเดอร์ #'.$idB.'<', false)
+            ->assertViewHas('historyTotalSatang', 12500)
             ->assertSee($fish->name)->assertDontSee($grilled->name)->assertDontSee($rice->name)->assertDontSee($salad->name);
 
         $orderA = Order::findOrFail($idA);
@@ -85,6 +86,7 @@ class CustomerSelfOrderTest extends TestCase
         $this->useGuestSession($guestA);
         $this->postJson($store, $payloadA)->assertOk()->assertExactJson(['id' => $idA, 'total_satang' => 19000, 'replayed' => true]);
         $this->get($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertViewHas('historyTotalSatang', 19000)
             ->assertSee('พร้อมเสิร์ฟ')->assertSee('2 × คอหมูย่าง')->assertSee('190.00')
             ->assertDontSee('ชื่อที่เพิ่งเปลี่ยน')->assertDontSee($fish->name)->assertDontSee($salad->name)
             ->assertDontSee($rice->name)->assertDontSee($payloadA['request_id'])->assertDontSee($orderA->guest_owner_hash);
@@ -101,6 +103,33 @@ class CustomerSelfOrderTest extends TestCase
         $this->get(route('ordering.orders.index', $newRound->qr_token))->assertOk()->assertDontSee($fish->name);
         $this->actingAs($staff)->get(route('back-office.orders.index', ['table_session_id' => $round->id]))
             ->assertOk()->assertSee('คอหมูย่าง')->assertSee($fish->name)->assertSee($rice->name)->assertSee($salad->name);
+    }
+
+    public function test_history_total_includes_older_orders_and_excludes_cancelled_orders(): void
+    {
+        $round = app(TableSessionService::class)->open(Table::create(['name' => 'โต๊ะทดสอบ']));
+        $history = route('ordering.orders.index', $round->qr_token);
+        $orders = app(OrderService::class);
+        $rice = MenuItem::create(['name' => 'ข้าวเหนียว', 'price_satang' => 1500]);
+        $olderItem = MenuItem::create(['name' => 'จิ้มจุ่มหมู', 'price_satang' => 24850]);
+        $cancelledItem = MenuItem::create(['name' => 'ลาบหมู', 'price_satang' => 8900]);
+
+        $this->get($history)->assertOk()
+            ->assertSee('ยอดรวมออเดอร์ของคุณ')->assertSee('฿0.00')
+            ->assertSee('คุณยังไม่มีออเดอร์ในรอบนี้');
+
+        $orders->placeFromQr($round->qr_token, $this->payload($olderItem));
+        for ($i = 0; $i < 31; $i++) {
+            $orders->placeFromQr($round->qr_token, $this->payload($rice));
+        }
+        $cancelled = $orders->placeFromQr($round->qr_token, $this->payload($cancelledItem))['order'];
+        $cancelled->update(['status' => OrderStatus::Cancelled]);
+
+        $this->get($history)->assertOk()
+            ->assertSee('฿713.50')
+            ->assertSee('แสดง 30 ออเดอร์ล่าสุดของคุณ')
+            ->assertSee($cancelledItem->name)->assertSee('ยกเลิกแล้ว')
+            ->assertDontSee($olderItem->name);
     }
 
     private function useGuestSession(string $sessionId): void

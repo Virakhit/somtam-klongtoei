@@ -4,6 +4,7 @@ namespace App\Http\Controllers\BackOffice;
 
 use App\Enums\BackOfficeRole;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CreateEmployeeAccountRequest;
 use App\Models\User;
 use App\Policies\UserPolicy;
 use App\Services\BackOffice\Accounts;
@@ -37,7 +38,8 @@ class AccountController extends Controller
         if ($search !== '') {
             $term = '%'.strtr(Str::lower($search), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
             $accounts->where(fn ($query) => $query->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$term])
-                ->orWhereRaw("LOWER(email) LIKE ? ESCAPE '!'", [$term]));
+                ->orWhereRaw("LOWER(email) LIKE ? ESCAPE '!'", [$term])
+                ->orWhereRaw("LOWER(username) LIKE ? ESCAPE '!'", [$term]));
         }
 
         return view('back-office.accounts.index', [
@@ -56,6 +58,19 @@ class AccountController extends Controller
         ]);
     }
 
+    public function create(): View
+    {
+        return view('back-office.accounts.create');
+    }
+
+    public function store(CreateEmployeeAccountRequest $request, Accounts $accounts): RedirectResponse
+    {
+        $account = $accounts->createEmployee($request->user(), $request->safe()->only(['username', 'password']));
+
+        return redirect()->route('back-office.accounts.edit', $account)
+            ->with('account_status', 'สร้างบัญชีแล้ว พนักงานเข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่านที่ตั้งไว้ได้ทันที');
+    }
+
     public function edit(Request $request, User $account, UserPolicy $policy): View
     {
         return view('back-office.accounts.edit', [
@@ -69,12 +84,15 @@ class AccountController extends Controller
     {
         $profile = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)->ignore($account)],
+            'email' => $account->username === null
+                ? ['required', 'string', 'email', 'max:255', Rule::unique(User::class)->ignore($account)]
+                : ['missing'],
             'back_office_role' => ['sometimes', 'required', Rule::enum(BackOfficeRole::class)->only($policy->backOfficeAccountRoles($request->user()))],
         ], [
             'name.*' => 'กรอกชื่อบัญชีไม่เกิน 255 ตัวอักษร',
-            'email.*' => 'กรอกอีเมลให้ถูกต้อง',
             'email.unique' => 'อีเมลนี้มีบัญชีอื่นใช้งานอยู่',
+            'email.missing' => 'บัญชีนี้เข้าสู่ระบบด้วยชื่อผู้ใช้',
+            'email.*' => 'กรอกอีเมลให้ถูกต้อง',
             'back_office_role.*' => 'เลือกสิทธิ์ที่คุณจัดการได้',
         ]);
 
@@ -88,5 +106,13 @@ class AccountController extends Controller
         $accounts->suspend($request->user(), $account);
 
         return redirect()->route('back-office.accounts.edit', $account)->with('account_status', 'ระงับบัญชีแล้ว');
+    }
+
+    public function activate(Request $request, User $account, Accounts $accounts): RedirectResponse
+    {
+        $accounts->activateEmployee($request->user(), $account);
+
+        return redirect()->route('back-office.accounts.edit', $account)
+            ->with('account_status', 'เปิดใช้งานบัญชีแล้ว พนักงานเข้าสู่ระบบใหม่ได้');
     }
 }

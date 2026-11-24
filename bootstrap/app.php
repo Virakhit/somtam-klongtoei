@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ConfigureQuickTunnel;
 use App\Http\Middleware\RejectSuspendedBackOfficeSession;
 use App\Http\Middleware\RequireBackOfficePasswordChange;
 use Illuminate\Contracts\Session\Middleware\AuthenticatesSessions;
@@ -16,6 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trustProxies(at: ['127.0.0.1'], headers: Request::HEADER_X_FORWARDED_PROTO);
+        $middleware->append(ConfigureQuickTunnel::class);
         $middleware->web(append: RejectSuspendedBackOfficeSession::class);
         $middleware->appendToPriorityList(StartSession::class, RejectSuspendedBackOfficeSession::class);
         $middleware->appendToPriorityList(AuthenticatesSessions::class, RequireBackOfficePasswordChange::class);

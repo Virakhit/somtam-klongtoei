@@ -1,12 +1,14 @@
 @extends('customer.layout', ['title' => 'สมัครสมาชิก', 'layoutClass' => 'customer-main--auth'])
 
 @section('content')
+    @php($selection = App\Services\Reviews\OrderClaim::guestSelection())
     <div class="customer-auth">
         @include('customer.partials.auth-visual')
         <div class="customer-auth__body">
             @include('customer.partials.auth-intro', [
                 'title' => 'สมัครสมาชิก',
                 'subtitle' => 'เก็บออเดอร์ที่เลือกผูกและรีวิวอาหารหลังปิดรอบโต๊ะ',
+                'selection' => $selection,
                 'nextStep' => 'หลังสมัครสมาชิก',
             ])
 
@@ -23,10 +25,12 @@
                 <button class="customer-button customer-button--primary" type="submit" data-pending-label="กำลังสร้างบัญชี…">สมัครสมาชิก</button>
             </form>
 
-            <div class="customer-auth__alternate">
-                <span>มีบัญชีอยู่แล้ว?</span>
-                <a class="customer-link" href="{{ route('customer.login') }}">เข้าสู่ระบบสมาชิก</a>
-            </div>
+            @unless ($selection)
+                <div class="customer-auth__alternate">
+                    <span>มีบัญชีอยู่แล้ว?</span>
+                    <a class="customer-link" href="{{ route('customer.login') }}">เข้าสู่ระบบสมาชิก</a>
+                </div>
+            @endunless
         </div>
     </div>
 @endsection

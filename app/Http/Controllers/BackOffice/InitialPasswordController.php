@@ -52,6 +52,7 @@ class InitialPasswordController extends Controller
             ->whereKey($user->getKey())
             ->where('must_change_password', true)
             ->where('password', $user->getAuthPassword())
+            ->where('back_office_session_version', $user->back_office_session_version)
             ->whereNull('back_office_suspended_at')
             ->update([
                 'password' => Hash::make($validated['password']),

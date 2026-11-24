@@ -19,6 +19,7 @@ const fields = Array.from(summaryList.querySelectorAll('[data-error-link]'), (li
 const missingMessages = {
     role: 'เลือกบทบาทที่ใช้เข้าสู่ระบบ',
     email: 'กรอกอีเมล',
+    username: 'กรอกชื่อผู้ใช้หรืออีเมลพนักงาน',
     password: 'กรอกรหัสผ่าน',
 };
 

@@ -13,9 +13,9 @@
 
         @include('back-office.workspace-shortcuts', [
             'leadRoute' => 'back-office.orders.index',
-            'leadLabel' => 'รับออเดอร์',
+            'leadLabel' => 'เปิด Mobile POS',
             'leadIcon' => 'receipt',
-            'leadDescription' => 'ดูออเดอร์ใหม่ หรือสั่งอาหารแทนลูกค้า',
+            'leadDescription' => 'เลือกโต๊ะที่เปิดรอบเพื่อสั่งอาหารแทนลูกค้า',
             'actions' => [
                 ['back-office.tables.index', 'เปิดโต๊ะและ QR', 'table', 'เปิดรอบและให้ลูกค้าสแกนสั่งอาหาร'],
                 ['back-office.kitchen.index', 'จอครัว', 'kitchen', 'ดูคิวอาหารและยืนยันการเสิร์ฟ'],

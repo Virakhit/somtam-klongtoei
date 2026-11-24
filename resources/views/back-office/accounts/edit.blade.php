@@ -1,7 +1,9 @@
 @php
     $name = old('name', $account->name);
     $email = old('email', $account->email);
-    $canChangeRole = count($roles) > 1 && ! $isOwnAccount;
+    $isSuspended = $account->isBackOfficeSuspended();
+    $canActivate = $isSuspended && auth()->user()->can('activateEmployeeAccount', $account);
+    $canChangeRole = count($roles) > 1 && ! $isOwnAccount && $account->username === null;
     $currentRole = $account->back_office_role;
     $selected = old('back_office_role', $currentRole->value);
     $selectedRole = collect($roles)->first(fn ($role) => $role->value === $selected) ?? $currentRole;
@@ -36,9 +38,9 @@
             <div class="accounts-edit-identity">
                 <p>{{ $account->name }}</p>
                 @include('back-office.accounts.status', ['account' => $account])
-                @unless ($isOwnAccount || $account->isBackOfficeSuspended())
+                @if ($canActivate || (! $isOwnAccount && ! $isSuspended))
                     <a class="accounts-button accounts-button--quiet accounts-access-link" href="#account-access">จัดการสถานะ</a>
-                @endunless
+                @endif
             </div>
         </header>
 
@@ -74,8 +76,13 @@
                         @enderror
                     </div>
                     <div class="accounts-field">
-                        <label for="account-email">อีเมลที่ใช้เข้าสู่ระบบ</label>
-                        <input id="account-email" name="email" type="email" value="{{ is_string($email) ? $email : $account->email }}" maxlength="255" required @error('email') aria-invalid="true" aria-describedby="account-email-error" @enderror>
+                        @if ($account->username === null)
+                            <label for="account-email">อีเมลที่ใช้เข้าสู่ระบบ</label>
+                            <input id="account-email" name="email" type="email" value="{{ is_string($email) ? $email : $account->email }}" maxlength="255" required @error('email') aria-invalid="true" aria-describedby="account-email-error" @enderror>
+                        @else
+                            <strong>ชื่อผู้ใช้</strong>
+                            <p id="account-email" class="accounts-identifier" tabindex="-1">{{ $account->username }}</p>
+                        @endif
                         @error('email')
                             <p class="accounts-error" id="account-email-error">{{ $message }}</p>
                         @enderror
@@ -106,7 +113,15 @@
                                 <p class="accounts-warning" data-role-warning @if ($selectedRole === $currentRole) hidden @endif>บัญชีนี้จะได้รับสิทธิ์ที่เลือกเมื่อกดบันทึก</p>
                             </div>
                         @else
-                            <p id="account-role" class="accounts-hint" tabindex="-1">{{ $isOwnAccount ? 'คุณแก้ชื่อและอีเมลของบัญชีตัวเองได้ สิทธิ์ปัจจุบันจะคงเดิม' : 'การเปลี่ยนสิทธิ์ทำได้โดยผู้ดูแลระบบ' }}</p>
+                            <p id="account-role" class="accounts-hint" tabindex="-1">
+                                @if ($account->username !== null)
+                                    บัญชีที่ใช้ชื่อผู้ใช้เข้าสู่ระบบผ่านหน้าพนักงาน
+                                @elseif ($isOwnAccount)
+                                    คุณแก้ชื่อและอีเมลของบัญชีตัวเองได้ สิทธิ์ปัจจุบันจะคงเดิม
+                                @else
+                                    การเปลี่ยนสิทธิ์ทำได้โดยผู้ดูแลระบบ
+                                @endif
+                            </p>
                         @endif
                         @error('back_office_role')
                             <p class="accounts-error" id="account-role-error">{{ $message }}</p>
@@ -123,7 +138,7 @@
             <aside class="accounts-panel accounts-section" aria-labelledby="account-access">
                 <h2 id="account-access" tabindex="-1">การเข้าใช้งาน</h2>
 
-                @if ($account->isBackOfficeSuspended())
+                @if ($isSuspended)
                     <p class="accounts-hint">ระงับเมื่อ <time datetime="{{ $account->back_office_suspended_at->toIso8601String() }}">{{ $account->back_office_suspended_at->tz('Asia/Bangkok')->locale('th')->translatedFormat('j M Y H:i') }} น.</time></p>
                 @elseif ($account->must_change_password)
                     <p class="accounts-hint">บัญชีนี้ต้องตั้งรหัสผ่านใหม่ก่อนเข้าถึงเมนูหลังร้าน</p>
@@ -135,7 +150,16 @@
 
                 @if ($isOwnAccount)
                     <p class="accounts-hint">คุณระงับบัญชีตัวเองไม่ได้</p>
-                @elseif (! $account->isBackOfficeSuspended())
+                @elseif ($canActivate)
+                    <form action="{{ route('back-office.accounts.activate', $account) }}" method="post" class="accounts-profile" data-account-form>
+                        @csrf
+                        @method('PATCH')
+                        <p class="accounts-hint">เมื่อเปิดใช้งาน พนักงานจะเข้าสู่ระบบใหม่ด้วยข้อมูลเดิมได้</p>
+                        <div class="accounts-actions">
+                            <button class="accounts-button accounts-button--primary" type="submit" data-pending-text="กำลังเปิดใช้งาน…">เปิดใช้งาน</button>
+                        </div>
+                    </form>
+                @elseif (! $isSuspended)
                     <div class="accounts-suspend">
                         <h3>ระงับการใช้งาน</h3>
                         <p>บัญชีนี้จะถูกออกจากระบบทันทีและเข้าใช้งานอีกไม่ได้ ประวัติการใช้งานจะยังอยู่</p>
@@ -144,7 +168,7 @@
                             <form action="{{ route('back-office.accounts.suspend', $account) }}" method="post" data-account-form class="accounts-suspend-confirm">
                                 @csrf
                                 @method('PATCH')
-                                <p>ยืนยันการระงับ <strong>{{ $account->name }}</strong> ({{ $account->email }})</p>
+                                <p>ยืนยันการระงับ <strong>{{ $account->name }}</strong>@if (($account->username ?? $account->email) !== $account->name) ({{ $account->username ?? $account->email }})@endif</p>
                                 <div class="accounts-actions">
                                     <button type="button" class="accounts-button accounts-button--quiet" data-cancel-suspend hidden>ยกเลิกการระงับ</button>
                                     <button class="accounts-button accounts-button--primary" type="submit" data-pending-text="กำลังระงับ…">ยืนยันการระงับ</button>

@@ -48,6 +48,42 @@
         @case('wallet')
             <path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-2M3 8h15m-2 0h5v8h-5a4 4 0 0 1 0-8Zm1 4h.01" />
             @break
+        @case('card')
+            <rect x="2.5" y="4.5" width="19" height="15" rx="2.5" />
+            <path d="M2.5 9h19" />
+            @break
+        @case('cash')
+            <rect x="2" y="5.5" width="20" height="13" rx="2" />
+            <circle cx="12" cy="12" r="3" />
+            <path d="M5 9v6m14-6v6" />
+            @break
+        @case('coins')
+            <ellipse cx="9" cy="7" rx="6" ry="2.5" />
+            <path d="M3 7v9c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V7M3 11.5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5m2-3c2.3.3 4 1.2 4 2.3v6.5c0 1.3-2.4 2.4-5.4 2.4m2.4-6.6c1.8-.4 3-1.2 3-2.2" />
+            @break
+        @case('layers')
+            <path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" />
+            @break
+        @case('check-circle')
+            <circle cx="12" cy="12" r="9" />
+            <path d="m8 12 2.5 2.5L16 9" />
+            @break
+        @case('check')
+            <path d="m5 12 5 5L19 7" />
+            @break
+        @case('clock')
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+            @break
+        @case('history')
+            <path d="M3 11a9 9 0 1 1 2 7m-3-8 1 3 3-2m6-4v5l3 2" />
+            @break
+        @case('backspace')
+            <path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-7-7 7-7Zm3 4 6 6m0-6-6 6" />
+            @break
+        @case('refresh')
+            <path d="M20 4v5h-5M4 20v-5h5M4.6 9a8 8 0 0 1 13-3L20 9M4 15l2.4 3a8 8 0 0 0 13-3" />
+            @break
         @case('tag')
             <path d="M3 4h8l10 10-7 7L3 10V4Zm4 4h.01" />
             @break

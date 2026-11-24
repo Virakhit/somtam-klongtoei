@@ -10,7 +10,7 @@
         <div>
             <h1>{{ $menuItem->exists ? 'แก้ไขเมนู' : 'เพิ่มเมนู' }}</h1>
             @if ($menuItem->exists)
-                <p>{{ $menuItem->name }} <span class="menu-badge {{ $menuItem->is_available ? 'menu-badge--available' : 'menu-badge--paused' }}">{{ $menuItem->is_available ? 'เปิดขาย' : 'ปิดขาย' }}</span></p>
+                <p>{{ $menuItem->name }}</p>
             @else
                 <p>กรอกชื่อและราคาขายก่อน แล้วเพิ่มรูป ตัวเลือก หรือสูตรได้ตามต้องการ</p>
             @endif

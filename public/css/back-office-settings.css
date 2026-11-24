@@ -22,6 +22,26 @@
 
 .shop-settings ::selection { background: var(--settings-success-surface); color: var(--settings-success); }
 .shop-settings .workspace-heading p { max-width: 65ch; }
+.shop-settings-profile { display: grid; gap: 16px; }
+.shop-settings .shop-settings-jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding-block-end: 4px;
+    border-bottom: 1px solid var(--settings-divider);
+}
+
+.shop-settings .shop-settings-jump a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    color: var(--settings-secondary);
+    font-weight: 650;
+    text-underline-offset: .24em;
+}
+
+.shop-settings .shop-settings-jump a:hover { color: var(--settings-secondary-hover); }
 .shop-settings-grid, .shop-settings-reference {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -38,7 +58,8 @@
 }
 
 .shop-settings-section { padding: var(--settings-panel-padding); }
-.shop-settings :is(.shop-settings-section, .shop-settings-feedback) h2 {
+.shop-settings :is(.shop-settings-section, .shop-settings-feedback) h3 {
+    margin: 0;
     font-size: var(--text-menu-heading, 20px);
     line-height: 1.4;
 }
@@ -81,7 +102,7 @@
     margin-inline-start: auto;
 }
 
-.shop-settings :is(.workspace-button, .shop-settings-payment-link, .shop-settings-payment-image summary, .shop-settings-feedback a) {
+.shop-settings :is(.workspace-button, .shop-settings-feedback a) {
     min-height: 44px;
     min-width: 44px;
     cursor: pointer;
@@ -112,22 +133,6 @@
 .shop-settings-preview-contacts { display: grid; gap: 10px; }
 .shop-settings-preview-contacts dt { color: var(--settings-muted); font-size: 14px; }
 .shop-settings-preview-contacts dd { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
-.shop-settings-payment-list { margin: 8px 0 0; }
-.shop-settings-payment-list > div { padding-block: 10px; border-bottom: 1px solid var(--settings-divider); }
-.shop-settings-payment-list dt { display: flex; align-items: center; gap: 8px; font-weight: 700; }
-.shop-settings-payment-list dt svg { color: var(--settings-secondary); width: 18px; height: 18px; }
-.shop-settings-payment-list dd { margin: 2px 0 0 26px; color: var(--settings-muted); }
-.shop-settings-payment-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; }
-.shop-settings-payment-image summary { padding-block: 10px; }
-.shop-settings-payment-image img { display: block; max-width: 100%; object-fit: contain; }
-
-.shop-settings :is(.shop-settings-payment-link, .shop-settings-payment-image summary) {
-    color: var(--settings-secondary);
-    font-weight: 700;
-    text-underline-offset: .2em;
-}
-
-.shop-settings :is(.shop-settings-payment-link, .shop-settings-payment-image summary):hover { color: var(--settings-secondary-hover); }
 .shop-settings .shop-settings-feedback { padding: 12px var(--settings-panel-padding); border: 1px solid; }
 .shop-settings-feedback--success {
     display: flex;

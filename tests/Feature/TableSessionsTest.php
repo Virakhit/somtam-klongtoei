@@ -116,6 +116,23 @@ class TableSessionsTest extends TestCase
         ]);
     }
 
+    public function test_qr_dialog_uses_the_lan_origin_only_in_development(): void
+    {
+        $session = app(TableSessionService::class)->open(Table::create(['name' => 'โต๊ะ LAN']));
+        $employee = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
+        $preview = route('back-office.tables.sessions.qr', $session, absolute: false);
+        $orderPath = route('ordering.tables.resolve', ['token' => $session->qr_token], absolute: false);
+        config(['dev.origin' => 'http://192.168.50.40:8008']);
+
+        $this->actingAs($employee)->get('http://localhost:8008'.$preview)->assertOk()
+            ->assertSee('href="http://192.168.50.40:8008'.$orderPath.'" rel="noreferrer" data-table-order-link', false)
+            ->assertDontSee('href="http://localhost:8008'.$orderPath.'"', false);
+
+        $this->app->instance('env', 'production');
+        $this->get('https://orders.example.test'.$preview)->assertOk()
+            ->assertSee('href="https://orders.example.test'.$orderPath.'" rel="noreferrer" data-table-order-link', false);
+    }
+
     public function test_qr_resolves_only_an_open_session_and_cannot_be_reused_after_closing(): void
     {
         $table = Table::create(['name' => 'โต๊ะ E1']);

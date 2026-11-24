@@ -28,7 +28,7 @@ class PaymentController extends Controller
             'rounds' => $rounds,
             'selected' => $selected,
             'method' => $request->query('method') === 'cash' ? PaymentMethod::Cash : PaymentMethod::Qr,
-            'quote' => $selected ? $checkout->quote($selected) : null,
+            'quote' => $selected ? $checkout->quote($selected, withOrders: true) : null,
             'qrUrl' => $qr->url(),
             'recentPayments' => Payment::query()->with(['tableSession.table', 'confirmer'])
                 ->orderByDesc('confirmed_at')->orderByDesc('id')->limit(15)->get(),

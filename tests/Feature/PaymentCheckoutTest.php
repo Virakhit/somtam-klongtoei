@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Enums\BackOfficeRole;
+use App\Enums\OrderStatus;
 use App\Enums\PromotionDiscountType;
 use App\Models\MenuItem;
+use App\Models\MenuOption;
 use App\Models\Order;
 use App\Models\Promotion;
 use App\Models\Table;
@@ -39,6 +41,42 @@ class PaymentCheckoutTest extends TestCase
         }
 
         $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_checkout_lists_only_billable_items_from_the_selected_round_with_their_order_status(): void
+    {
+        $session = $this->openTable('โต๊ะที่คิดเงิน');
+        $staff = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
+        $menu = MenuItem::create(['name' => 'ตำปูปลาร้า', 'price_satang' => 6500, 'is_available' => true]);
+        $spice = $menu->options()->create(['type' => MenuOption::SPICE, 'name' => 'เผ็ดน้อย', 'price_delta_satang' => 0, 'position' => 0]);
+        $orders = app(OrderService::class);
+        $served = $orders->placeFromQr($session->qr_token, [
+            'request_id' => (string) Str::uuid(),
+            'items' => [['menu_item_id' => $menu->id, 'quantity' => 2, 'option_ids' => [$spice->id]]],
+        ])['order'];
+        foreach ([OrderStatus::Accepted, OrderStatus::Preparing, OrderStatus::Ready, OrderStatus::Served] as $status) {
+            $orders->advance($served, $status, $staff);
+        }
+        $menu->update(['name' => 'ชื่อใหม่ในเมนู']);
+        $menu->forceFill(['image_path' => 'menu-images/payment-thumbnail.webp'])->save();
+        $menu->delete();
+        $pending = $this->order($session, 7500, 'คอหมูย่าง');
+        $orders->cancel($this->order($session, 9000, 'เมนูยกเลิก'), $staff);
+        $other = $this->openTable('โต๊ะอื่น');
+        $this->order($other, 9900, 'เมนูโต๊ะอื่น');
+
+        $this->actingAs($staff)->get($this->index($session))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'รายการอาหารของโต๊ะ', 'เสิร์ฟแล้ว 1 จาก 2 ออเดอร์',
+                'ออเดอร์ #'.$served->id, 'เสิร์ฟแล้ว', '2 ×', 'ตำปูปลาร้า', 'เผ็ดน้อย', '130.00 บาท',
+                'ออเดอร์ #'.$pending->id, 'รอรับออเดอร์', 'คอหมูย่าง', 'สรุปยอด', '205.00 บาท',
+            ])
+            ->assertSee('src="/menu-images/payment-thumbnail.webp"', false)
+            ->assertSee('images/menu-item-placeholder.webp')
+            ->assertDontSee('ชื่อใหม่ในเมนู')->assertDontSee('เมนูยกเลิก')->assertDontSee('เมนูโต๊ะอื่น');
+
+        $this->get($this->index($other))->assertOk()->assertSee('เมนูโต๊ะอื่น')->assertDontSee('ตำปูปลาร้า');
     }
 
     public function test_staff_confirmation_saves_evidence_closes_the_round_and_cannot_confirm_twice(): void
@@ -288,9 +326,9 @@ class PaymentCheckoutTest extends TestCase
         return app(TableSessionService::class)->open(Table::create(['name' => $name]));
     }
 
-    private function order(TableSession $session, int $satang): Order
+    private function order(TableSession $session, int $satang, string $name = 'ส้มตำไทย'): Order
     {
-        $menu = MenuItem::create(['name' => 'ส้มตำไทย', 'price_satang' => $satang, 'is_available' => true]);
+        $menu = MenuItem::create(['name' => $name, 'price_satang' => $satang, 'is_available' => true]);
 
         return app(OrderService::class)->placeFromQr($session->qr_token, [
             'request_id' => (string) Str::uuid(),

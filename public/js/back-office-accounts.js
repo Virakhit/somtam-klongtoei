@@ -2,6 +2,17 @@
     const page = document.querySelector('.account-ui');
     if (!page) return;
 
+    for (const button of page.querySelectorAll('[data-password-toggle]')) {
+        const input = document.getElementById(button.getAttribute('aria-controls'));
+        button.hidden = false;
+        button.addEventListener('click', () => {
+            const showing = input.type === 'password';
+            input.type = showing ? 'text' : 'password';
+            button.textContent = showing ? 'ซ่อน' : 'แสดง';
+            button.setAttribute('aria-label', button.textContent + button.dataset.label);
+        });
+    }
+
     const passwordForm = page.querySelector('[data-password-form]');
     if (passwordForm) {
         const password = passwordForm.elements.password;
@@ -65,17 +76,6 @@
                 showFieldError(confirmation, confirmationError());
             }
         });
-
-        for (const button of page.querySelectorAll('[data-password-toggle]')) {
-            const input = passwordForm.elements.namedItem(button.getAttribute('aria-controls'));
-            button.hidden = false;
-            button.addEventListener('click', () => {
-                const showing = input.type === 'password';
-                input.type = showing ? 'text' : 'password';
-                button.textContent = showing ? 'ซ่อน' : 'แสดง';
-                button.setAttribute('aria-label', button.textContent + button.dataset.label);
-            });
-        }
 
         passwordForm.addEventListener('submit', (event) => {
             const fields = [[password, passwordError()], [confirmation, confirmationError()]];

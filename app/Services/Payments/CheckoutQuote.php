@@ -2,8 +2,12 @@
 
 namespace App\Services\Payments;
 
+use App\Models\Order;
+use Illuminate\Database\Eloquent\Collection;
+
 final readonly class CheckoutQuote
 {
+    /** @param Collection<int, Order>|null $orders */
     public function __construct(
         public int $tableSessionId,
         public int $orderCount,
@@ -11,6 +15,7 @@ final readonly class CheckoutQuote
         public int $discountSatang,
         public ?int $promotionId,
         public ?string $promotionName,
+        public ?Collection $orders = null,
     ) {}
 
     public function netSatang(): int

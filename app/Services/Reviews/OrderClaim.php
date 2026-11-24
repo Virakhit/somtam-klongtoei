@@ -18,8 +18,9 @@ final class OrderClaim
     public function select(TableSession $round, int $orderId, ?User $member): RedirectResponse
     {
         $order = Order::query()->whereBelongsTo($round)->where('source', OrderSource::Qr)
-            ->where('guest_owner_hash', GuestOrderOwnership::hashFor($round))->findOrFail($orderId);
-        abort_if($order->customer_user_id !== null, 409, 'ออเดอร์นี้ผูกบัญชีแล้ว');
+            ->where('guest_owner_hash', GuestOrderOwnership::hashFor($round))->find($orderId);
+        throw_if($order === null, new OrderClaimUnavailable(404, 'เปิดออเดอร์นี้จากเบราว์เซอร์ปัจจุบันไม่ได้'));
+        throw_if($order->customer_user_id !== null, new OrderClaimUnavailable(409, 'ออเดอร์นี้ถูกเก็บไว้กับบัญชีแล้ว'));
 
         // Only this verified selection can survive sign-in. Never copy the guest secret.
         Session::put(self::SESSION_KEY, ['order' => $order->id, 'round' => $round->id, 'member' => $member?->id]);
@@ -56,10 +57,10 @@ final class OrderClaim
             DB::table('table_sessions')->where('id', $intent['round'])->update(['id' => DB::raw('id')]);
         }
         $round = TableSession::query()->when($lock, fn ($query) => $query->lockForUpdate())->findOrFail($intent['round']);
-        abort_if($round->closed_at !== null, 409, 'รอบโต๊ะปิดแล้ว ไม่สามารถผูกออเดอร์เพิ่มได้');
+        throw_if($round->closed_at !== null, new OrderClaimUnavailable(409, 'รอบโต๊ะปิดแล้ว จึงเก็บออเดอร์นี้เพิ่มไม่ได้'));
         $order = Order::query()->whereBelongsTo($round)->where('source', OrderSource::Qr)
             ->whereNotNull('guest_owner_hash')->when($lock, fn ($query) => $query->lockForUpdate())->findOrFail($id);
-        abort_if($order->customer_user_id !== null, 409, 'ออเดอร์นี้ผูกบัญชีแล้ว');
+        throw_if($order->customer_user_id !== null, new OrderClaimUnavailable(409, 'ออเดอร์นี้ถูกเก็บไว้กับบัญชีแล้ว'));
 
         return $order;
     }
@@ -70,7 +71,7 @@ final class OrderClaim
             $order = $this->selectedOrder($id, $member, lock: true);
             $updated = Order::query()->whereKey($order->id)->whereNull('customer_user_id')
                 ->update(['customer_user_id' => $member->id]);
-            abort_unless($updated === 1, 409, 'ออเดอร์นี้ผูกบัญชีแล้ว');
+            throw_unless($updated === 1, new OrderClaimUnavailable(409, 'ออเดอร์นี้ถูกเก็บไว้กับบัญชีแล้ว'));
         }, 5);
 
         Session::forget(self::SESSION_KEY);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\BackOfficeRole;
+use App\Http\Middleware\RejectSuspendedBackOfficeSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -28,8 +29,9 @@ class BackOfficeSessionController extends Controller
     private function authenticate(Request $request, ?BackOfficeRole $role = null): RedirectResponse
     {
         $loginRoute = $role?->loginRoute() ?? 'login';
+        $identifier = $role === BackOfficeRole::Employee && $request->exists('username') ? 'username' : 'email';
         $rules = [
-            'email' => ['required', 'string', 'email', 'max:255'],
+            $identifier => $identifier === 'email' ? ['required', 'string', 'email', 'max:255'] : ['required', 'string', 'max:255'],
             'password' => ['required', 'string', 'max:1024'],
             'remember' => ['sometimes', 'boolean'],
         ];
@@ -40,6 +42,7 @@ class BackOfficeSessionController extends Controller
 
         $validator = Validator::make($request->all(), $rules, [
             'email.*' => 'กรอกอีเมลให้ถูกต้อง',
+            'username.*' => 'กรอกชื่อผู้ใช้หรืออีเมลพนักงาน',
             'password.required' => 'กรอกรหัสผ่าน',
             'password.*' => 'ตรวจสอบรหัสผ่านแล้วลองอีกครั้ง',
             'role.*' => 'เลือกประเภทบัญชีร้านค้าหรือผู้ดูแลระบบ',
@@ -52,10 +55,12 @@ class BackOfficeSessionController extends Controller
 
         $credentials = $validator->validated();
         $role ??= BackOfficeRole::from($credentials['role']);
+        $identity = $credentials[$identifier];
+        $identityColumn = $identifier === 'username' && ! str_contains($identity, '@') ? 'username' : 'email';
 
-        $key = 'back-office-login:'.hash('sha256', Str::lower($credentials['email']).'|'.$request->ip());
+        $key = 'back-office-login:'.hash('sha256', Str::lower($identity).'|'.$request->ip());
         $login = redirect()->route($loginRoute);
-        $oldInput = $request->only('email', 'role', 'remember');
+        $oldInput = $request->only($identifier, 'role', 'remember');
 
         if (RateLimiter::tooManyAttempts($key, 5)) {
             $seconds = RateLimiter::availableIn($key);
@@ -65,7 +70,7 @@ class BackOfficeSessionController extends Controller
         }
 
         $authenticated = Auth::attempt([
-            'email' => $credentials['email'],
+            $identityColumn => $identityColumn === 'username' ? Str::lower($identity) : $identity,
             'password' => $credentials['password'],
             'back_office_role' => $role->value,
             'back_office_suspended_at' => null,
@@ -76,13 +81,14 @@ class BackOfficeSessionController extends Controller
 
             return $login->withInput($oldInput)->withErrors([
                 'login' => $role === BackOfficeRole::Employee
-                    ? 'ตรวจสอบอีเมลและรหัสผ่านของบัญชีพนักงาน แล้วลองอีกครั้ง'
+                    ? 'ตรวจสอบชื่อผู้ใช้หรืออีเมลและรหัสผ่านของบัญชีพนักงาน แล้วลองอีกครั้ง'
                     : 'ตรวจสอบประเภทบัญชี อีเมล และรหัสผ่าน แล้วลองอีกครั้ง',
             ]);
         }
 
         RateLimiter::clear($key);
         $request->session()->regenerate();
+        $request->session()->put(RejectSuspendedBackOfficeSession::SESSION_VERSION, $request->user()->back_office_session_version);
         $request->session()->forget('url.intended');
 
         if ($request->user()->must_change_password) {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Services\GuestOrderOwnership;
 use App\Services\MenuCatalog;
@@ -16,6 +17,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 class QrOrderController extends Controller
 {
+    private const RECENT_ORDER = 'recent_qr_order';
+
     public function create(string $token, TableSessionService $sessions, MenuCatalog $catalog): Response
     {
         $session = $sessions->resolveToken($token);
@@ -40,17 +43,34 @@ class QrOrderController extends Controller
         ]);
     }
 
-    public function index(string $token, TableSessionService $sessions): Response|View
+    public function index(Request $request, string $token, TableSessionService $sessions): Response|View
     {
         $session = $sessions->resolveToken($token);
         if ($session === null) {
             return response('', 404);
         }
 
+        $orders = Order::query()->whereBelongsTo($session)
+            ->where('guest_owner_hash', GuestOrderOwnership::hashFor($session))
+            // Calculate the total before limiting the history to recent orders.
+            ->select('orders.*')
+            ->selectRaw('sum(case when status <> ? then total_satang else 0 end) over () as history_total_satang', [
+                OrderStatus::Cancelled->value,
+            ])
+            ->with('items')->latest('id')->limit(31)->get();
+
+        $recent = $request->session()->get(self::RECENT_ORDER);
+        $recentOrderId = null;
+        if ($request->header('X-Order-History-Refresh') !== '1' && ($recent['round'] ?? null) === $session->id) {
+            $recentOrderId = $recent['id'];
+            $request->session()->forget(self::RECENT_ORDER);
+        }
+
         return view('ordering.self-order-history', [
-            'orders' => Order::query()->whereBelongsTo($session)
-                ->where('guest_owner_hash', GuestOrderOwnership::hashFor($session))
-                ->with('items')->latest('id')->limit(31)->get(),
+            'recentOrderId' => $recentOrderId,
+            'tableSession' => $session,
+            'orders' => $orders,
+            'historyTotalSatang' => (int) ($orders->first()?->history_total_satang ?? 0),
         ]);
     }
 
@@ -58,6 +78,7 @@ class QrOrderController extends Controller
     {
         $result = $orders->placeFromQr($token, $request->all());
         $order = $result['order'];
+        $request->session()->put(self::RECENT_ORDER, ['round' => (int) $order->table_session_id, 'id' => $order->id]);
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -67,6 +88,6 @@ class QrOrderController extends Controller
             ], $result['replayed'] ? 200 : 201);
         }
 
-        return to_route('ordering.orders.create', ['token' => $token])->with('order_notice', 'ส่งออเดอร์ #'.$order->id.' แล้ว');
+        return to_route('ordering.orders.index', ['token' => $token]);
     }
 }

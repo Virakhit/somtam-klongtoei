@@ -62,10 +62,12 @@
             return;
         }
 
-        const jump = target.closest('[data-menu-jump], [data-menu-error-link]');
+        const jump = target.closest('[data-menu-error-link]');
         if (jump && plainClick(event)) {
             const heading = document.getElementById(jump.hash.slice(1));
-            const destination = recipeField(heading?.closest('section'), jump.dataset.menuErrorKey) ?? heading;
+            const disclosure = heading?.closest('[data-menu-optional]');
+            if (disclosure) disclosure.open = true;
+            const destination = recipeField(disclosure, jump.dataset.menuErrorKey) ?? heading;
             if (destination) {
                 event.preventDefault();
                 destination.focus();
@@ -75,10 +77,16 @@
         }
 
         const leave = target.closest('[data-menu-leave]');
-        if (leave && plainClick(event) && !confirmLeave(leave.closest('form') ?? document.querySelector('[data-menu-editor]'))) {
-            event.preventDefault();
+        if (leave && plainClick(event)) {
+            const scope = leave.closest('dialog') ?? document;
+            if (!confirmLeave(scope.querySelector('[data-menu-editor]'))) event.preventDefault();
         }
     });
+
+    document.addEventListener('invalid', (event) => {
+        const disclosure = event.target.closest('[data-menu-optional]');
+        if (disclosure) disclosure.open = true;
+    }, true);
 
     document.addEventListener('submit', (event) => {
         const form = event.target;
@@ -119,6 +127,9 @@
         const request = new AbortController();
         editRequest = request;
         editItem = trigger.dataset.menuEditOpen;
+        const fullForm = editDialog.querySelector('[data-menu-full-edit]');
+        fullForm.href = trigger.href;
+        fullForm.hidden = false;
         const loading = editDialog.querySelector('[data-menu-edit-loading]');
         editContent.replaceChildren(loading.content.cloneNode(true));
         editContent.scrollTop = 0;
@@ -151,7 +162,9 @@
     }
 
     function confirmLeave(form) {
-        return !form || form.dataset.pending === 'true' || initialDrafts.get(form) === draft(form)
+        if (!form) return true;
+        if (form.dataset.pending === 'true') return false;
+        return (!form.hasAttribute('data-menu-restored-draft') && initialDrafts.get(form) === draft(form))
             || window.confirm('ออกจากฟอร์มโดยไม่บันทึกการเปลี่ยนแปลงหรือไม่?');
     }
 
@@ -182,6 +195,9 @@
         const preview = form.querySelector('[data-menu-image-preview]');
         preview.src = preview.dataset.menuImageOriginal;
         form.querySelector('[data-menu-file-name]').hidden = true;
+        form.querySelector('[data-menu-image-reselect]')?.remove();
+        for (const disclosure of form.querySelectorAll('[data-menu-optional]')) disclosure.open = false;
+        form.removeAttribute('data-menu-restored-draft');
         form.querySelectorAll('[data-add-option], [data-add-ingredient]').forEach((button) => { button.disabled = false; });
         dialog.querySelector('[data-menu-error-summary]')?.remove();
         initialDrafts.set(form, draft(form));
@@ -317,7 +333,7 @@
                 return url;
             }
             history.replaceState(history.state, '', setParams(activeUrl));
-            for (const link of panel.querySelectorAll('[data-menu-status-link]')) {
+            for (const link of panel.querySelectorAll('[data-menu-filter-link]')) {
                 link.href = setParams(new URL(link.href));
             }
         }

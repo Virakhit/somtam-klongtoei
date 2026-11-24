@@ -5,18 +5,25 @@
     $shownPayment = request()->filled('session') ? $recentPayments->firstWhere('table_session_id', request()->integer('session')) : null;
 @endphp
 
-<x-back-office-workspace title="คิดเงินประจำโต๊ะ">
+<x-back-office-workspace title="คิดเงินประจำโต๊ะ" body-class="payment-staff-page">
     <x-slot:head>
         <link rel="stylesheet" href="{{ asset('css/back-office-payments.css') }}">
         <script src="{{ asset('js/back-office-payments.js') }}" defer></script>
     </x-slot:head>
+    <x-slot:breadcrumb>
+        <li>
+            <x-back-office-icon name="chevron" class="workspace-context__separator" />
+            <a href="{{ route('back-office.payments.index') }}">ชำระเงิน</a>
+        </li>
+    </x-slot:breadcrumb>
 
     <div class="payment-ui payment-staff">
         <header class="payment-page-heading">
-            <h1>คิดเงินประจำโต๊ะ</h1>
-            <a class="payment-action payment-action--quiet" href="#payment-history-heading">
-                <x-back-office-icon name="receipt" /> รายการยืนยันล่าสุด
-            </a>
+            <span class="payment-icon payment-icon--hero"><x-back-office-icon name="card" /></span>
+            <div>
+                <h1>คิดเงินประจำโต๊ะ</h1>
+                <p class="payment-muted">ตรวจรายการอาหารและรับชำระเงินสำหรับรอบโต๊ะที่เลือก</p>
+            </div>
         </header>
 
         @if (session('payment_status'))
@@ -30,8 +37,9 @@
             @if ($rounds->isNotEmpty())
                 <details class="payment-rounds payment-panel" data-payment-rounds open>
                     <summary>
-                        <span>เลือกรอบโต๊ะ <span class="payment-rounds-count">{{ $rounds->count() }} รอบ</span></span>
-                        <x-back-office-icon name="chevron" />
+                        <span class="payment-icon payment-icon--small"><x-back-office-icon name="layers" /></span>
+                        <span class="payment-rounds-title">เลือกรอบโต๊ะ <small class="payment-muted">เลือกโต๊ะที่ต้องการคิดเงิน</small></span>
+                        <x-back-office-icon name="chevron" class="payment-rounds-chevron" />
                     </summary>
                     <nav aria-label="รอบโต๊ะที่เปิดอยู่">
                         <ul>
@@ -41,6 +49,9 @@
                                         @if ($selected?->is($round)) aria-current="true" @endif>
                                         <strong>{{ $round->table->name }}</strong>
                                         <small>รอบ #{{ $round->getKey() }}</small>
+                                        @if ($selected?->is($round))
+                                            <x-back-office-icon name="check-circle" class="payment-round-selected" />
+                                        @endif
                                     </a>
                                 </li>
                             @endforeach
@@ -52,18 +63,25 @@
             <section class="payment-panel payment-ticket" aria-labelledby="checkout-heading">
                 @if ($selected && $quote)
                     <header class="payment-ticket-heading">
-                        <div>
-                            <h2 id="checkout-heading">{{ $selected->table->name }}</h2>
-                            <p class="payment-muted">รอบ #{{ $selected->getKey() }} · {{ $quote->orderCount }} ออเดอร์ที่คิดเงิน</p>
+                        <div class="payment-section-title">
+                            <span class="payment-icon"><x-back-office-icon name="cutlery" /></span>
+                            <div>
+                                <h2 id="checkout-heading">รายการอาหารของโต๊ะ</h2>
+                                <p class="payment-muted">{{ $selected->table->name }} <span aria-hidden="true">|</span> รอบ #{{ $selected->getKey() }}</p>
+                            </div>
                         </div>
                         <span class="payment-state {{ $quote->orderCount ? 'payment-state--waiting' : '' }}">
-                            {{ $quote->orderCount ? 'ยังไม่ยืนยันยอด' : 'ยังไม่มีออเดอร์' }}
+                            <x-back-office-icon name="clock" />
+                            {{ $quote->orderCount ? 'ยังไม่รับชำระเงิน' : 'ยังไม่มีออเดอร์' }}
                         </span>
                     </header>
 
-                    <div class="payment-ticket-columns">
-                        <section class="payment-ticket-column" aria-labelledby="round-summary-heading">
-                            <h3 id="round-summary-heading">สรุปยอด</h3>
+                    @if ($quote->orderCount > 0)
+                        @include('back-office.payments.items', ['orders' => $quote->orders])
+                        <section class="payment-ticket-column payment-summary" aria-labelledby="round-summary-heading">
+                            <h3 id="round-summary-heading" class="payment-section-title">
+                                <span class="payment-icon payment-icon--small"><x-back-office-icon name="receipt" /></span> สรุปยอด
+                            </h3>
                             <dl class="payment-amounts">
                                 <div><dt>ยอดก่อนส่วนลด</dt><dd>{{ CheckoutQuote::baht($quote->subtotalSatang) }} บาท</dd></div>
                                 <div>
@@ -72,29 +90,14 @@
                                 </div>
                                 <div class="payment-total"><dt>ยอดสุทธิ</dt><dd>{{ CheckoutQuote::baht($quote->netSatang()) }} บาท</dd></div>
                             </dl>
-
-                            @if ($method === PaymentMethod::Qr && $quote->orderCount > 0 && $quote->netSatang() > 0)
-                                @if ($qrUrl)
-                                    <details class="payment-shop-qr">
-                                        <summary>แสดง QR ของร้าน <x-back-office-icon name="chevron" /></summary>
-                                        <x-payment-qr :quote="$quote" :qr-url="$qrUrl" />
-                                    </details>
-                                @else
-                                    <p class="payment-inline-note">ร้านยังไม่ได้ตั้ง QR ชำระเงิน พนักงานยังตรวจยอดโอนที่ได้รับแล้วหรือเลือกเงินสดได้</p>
-                                @endif
-                            @endif
                         </section>
-
-                        @if ($quote->orderCount > 0)
-                            @include('back-office.payments.confirm')
-                        @else
-                            <div class="payment-ticket-column payment-blank">
-                                <h3>รอบนี้ยังไม่มีออเดอร์ที่คิดเงินได้</h3>
-                                <p>เมื่อมีออเดอร์ในรอบนี้ ให้เปิดสรุปยอดอีกครั้ง</p>
-                                <a class="payment-action payment-action--quiet" href="{{ route('back-office.payments.index', ['session' => $selected->id]) }}">อัปเดตยอด</a>
-                            </div>
-                        @endif
-                    </div>
+                    @else
+                        <div class="payment-ticket-column payment-blank">
+                            <h3>รอบนี้ยังไม่มีออเดอร์ที่คิดเงินได้</h3>
+                            <p>เมื่อมีออเดอร์ในรอบนี้ ให้เปิดสรุปยอดอีกครั้ง</p>
+                            <a class="payment-action payment-action--quiet" href="{{ route('back-office.payments.index', ['session' => $selected->id]) }}">อัปเดตยอด</a>
+                        </div>
+                    @endif
                 @elseif ($shownPayment)
                     @php($paidCash = $shownPayment->payment_method === PaymentMethod::Cash)
                     <header class="payment-ticket-heading">
@@ -132,6 +135,10 @@
                     </div>
                 @endif
             </section>
+
+            @if ($selected && $quote?->orderCount > 0)
+                @include('back-office.payments.confirm')
+            @endif
         </div>
 
         @include('back-office.payments.history')

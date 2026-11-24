@@ -129,6 +129,19 @@
 .overview-action--primary small { color: inherit; }
 
 .overview--shop { gap: 20px; }
+.overview-admin-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1.2fr)) repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.overview .overview-admin-shortcuts .overview-action { align-items: center; }
+.overview .overview-admin-shortcuts__payment:not(.overview-action--primary) {
+    border-color: var(--green);
+    background: var(--green-light);
+}
+.overview .overview-admin-shortcuts__payment:not(.overview-action--primary):hover { background: var(--color-category-selected, #c6ebd1); }
+
 .overview--employee .overview-shortcuts { grid-template-columns: minmax(0, .86fr) minmax(0, 1fr); }
 .overview--employee .overview-shortcuts__secondary { grid-template-columns: minmax(0, 1fr); }
 .overview--employee .overview-action--primary { align-content: center; }
@@ -415,6 +428,7 @@
 .overview-chart__details dl div { display: flex; justify-content: space-between; gap: 10px; padding-block: 4px; border-block-start: 1px solid var(--line); }
 
 @media (max-width: 1120px) {
+    .overview-admin-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .overview-shortcuts { grid-template-columns: minmax(0, 1fr); }
     .overview-chart--hourly .overview-chart__labels > :nth-child(even) { visibility: hidden; }
 }
@@ -424,6 +438,12 @@
 }
 
 @media (max-width: 575px) {
+    .overview .overview-admin-shortcuts .overview-action {
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 8px;
+        padding-inline: 9px;
+    }
+    .overview-admin-shortcuts .overview-action__arrow { display: none; }
     .overview-heading { align-items: start; }
     .overview h1 { font-size: 24px; }
     .overview--employee .overview-shortcuts { grid-template-columns: minmax(0, 1fr); }

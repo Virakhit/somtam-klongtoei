@@ -1,4 +1,4 @@
-@props(['title', 'dashboardCurrent' => false])
+@props(['title', 'dashboardCurrent' => false, 'bodyClass' => ''])
 
 @php
     $role = auth()->user()->back_office_role;
@@ -6,7 +6,7 @@
     $dashboard = request()->routeIs($role->dashboardRoute());
 @endphp
 
-<x-back-office-layout :title="$title" body-class="workspace-page">
+<x-back-office-layout :title="$title" :body-class="trim('workspace-page '.$bodyClass)">
     <x-slot:head>
         <link rel="stylesheet" href="{{ asset('css/back-office-dashboard.css') }}">
         <script src="{{ asset('js/back-office-dashboard.js') }}" defer></script>
@@ -50,6 +50,7 @@
                         @unless ($dashboard)
                             <li><a href="{{ route($role->dashboardRoute()) }}">หน้าแรก</a></li>
                         @endunless
+                        {{ $breadcrumb ?? '' }}
                         <li aria-current="page">
                             @unless ($dashboard)
                                 <x-back-office-icon name="chevron" class="workspace-context__separator" />

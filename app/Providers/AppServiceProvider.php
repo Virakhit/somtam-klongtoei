@@ -11,6 +11,7 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -28,6 +29,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ($this->app->environment('local', 'testing') && config('dev.hot_file')) {
+            Vite::useHotFile(config('dev.hot_file'));
+        }
+
         // Logging in starts a new QR history, including on a shared device.
         Event::listen(Login::class, static function (): void {
             GuestOrderOwnership::forget();

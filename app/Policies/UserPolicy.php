@@ -30,4 +30,16 @@ class UserPolicy
     {
         return in_array($account->back_office_role, $this->backOfficeAccountRoles($user), true);
     }
+
+    public function createEmployeeAccount(User $user): bool
+    {
+        return $user->back_office_role === BackOfficeRole::Admin
+            && ! $user->isBackOfficeSuspended()
+            && ! $user->must_change_password;
+    }
+
+    public function activateEmployeeAccount(User $user, User $account): bool
+    {
+        return $this->createEmployeeAccount($user) && $account->back_office_role === BackOfficeRole::Employee;
+    }
 }

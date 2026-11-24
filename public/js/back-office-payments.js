@@ -76,6 +76,8 @@
     const cash = form.dataset.method === 'cash';
     const amount = form.elements.received_baht;
     const feedback = form.querySelector('#payment-feedback');
+    const feedbackMessage = feedback?.querySelector('[data-feedback-message]');
+    const feedbackAmount = feedback?.querySelector('[data-feedback-amount]');
     const keypad = form.querySelector('[data-keypad]');
     const fallback = form.querySelector('[data-review-fallback]');
     const reviewTrigger = form.querySelector('[data-review-trigger]');
@@ -89,7 +91,7 @@
 
     fallback.querySelector('input').disabled = true;
     fallback.hidden = true;
-    reviewTrigger.textContent = 'ทวนยอดก่อนยืนยัน';
+    reviewTrigger.querySelector('[data-review-label]').textContent = 'ทวนยอดก่อนยืนยัน';
 
     function formatBaht(satang) {
         return (satang / 100n).toLocaleString('th-TH') + '.' + String(satang % 100n).padStart(2, '0') + ' บาท';
@@ -104,16 +106,14 @@
         if (!feedback) return false;
 
         const matches = received !== null && (cash ? received >= total : received === total);
-        feedback.hidden = received === null;
+        feedback.hidden = !cash && received === null;
         feedback.classList.toggle('payment-feedback--error', received !== null && !matches);
-        if (received === null) {
-            feedback.textContent = '';
-        } else if (cash) {
-            feedback.textContent = matches
-                ? 'เงินทอน ' + formatBaht(received - total)
-                : 'เงินสดยังขาดอีก ' + formatBaht(total - received);
+        if (cash) {
+            feedbackMessage.textContent = received === null || matches ? 'เงินทอน' : 'เงินสดยังขาดอีก';
+            feedbackAmount.textContent = received === null ? '—' : formatBaht(matches ? received - total : total - received);
         } else {
-            feedback.textContent = matches ? 'ยอดโอนตรงกับยอดสุทธิ' : 'ยอดโอนต้องตรงกับยอดสุทธิ ' + formatBaht(total);
+            feedbackMessage.textContent = matches ? 'ยอดโอนตรงกับยอดสุทธิ' : 'ยอดโอนต้องตรงกับยอดสุทธิ';
+            feedbackAmount.textContent = received === null || matches ? '' : formatBaht(total);
         }
         return matches;
     }
@@ -128,6 +128,7 @@
     }
 
     amount.addEventListener('input', amountChanged);
+    renderFeedback(readAmount());
     if (keypad) {
         keypad.addEventListener('click', (event) => {
             const key = event.target.closest('[data-key]')?.dataset.key;

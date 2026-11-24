@@ -1,5 +1,6 @@
 @php
     $isShop = count($roles) === 1;
+    $canCreate = auth()->user()->can('createEmployeeAccount', \App\Models\User::class);
     $title = $isShop ? 'บัญชีพนักงาน' : 'บัญชีผู้ใช้และสิทธิ์';
     $filters = array_filter([
         'q' => $search,
@@ -17,15 +18,20 @@
     </x-slot:head>
 
     <div class="account-ui accounts-page">
-        <header class="accounts-heading">
+        <header class="accounts-heading accounts-list-heading">
             <h1>{{ $title }}</h1>
+            @if ($canCreate)
+                <a class="accounts-button accounts-button--primary" href="{{ route('back-office.accounts.create') }}">
+                    <x-back-office-icon name="plus" /> เพิ่มบัญชีพนักงาน
+                </a>
+            @endif
         </header>
 
         <div class="accounts-panel">
             <form action="{{ route('back-office.accounts.index') }}" method="get" class="accounts-filters" role="search" aria-label="ค้นหาบัญชี" data-account-form>
                 <div class="accounts-field accounts-search-field">
-                    <label for="accounts-search">ค้นหาด้วยชื่อหรืออีเมล</label>
-                    <input id="accounts-search" type="search" name="q" value="{{ $search }}" maxlength="150" autocomplete="off">
+                    <label for="accounts-search">ค้นหาบัญชี</label>
+                    <input id="accounts-search" type="search" name="q" value="{{ $search }}" maxlength="150" autocomplete="off" placeholder="ชื่อผู้ใช้ ชื่อ หรืออีเมล">
                 </div>
 
                 <div class="accounts-filter-fields">
@@ -57,7 +63,7 @@
                     </div>
                 </div>
 
-                <button class="accounts-button accounts-button--primary" type="submit" data-pending-text="กำลังค้นหา…">ค้นหา</button>
+                <button @class(['accounts-button', 'accounts-button--primary' => ! $canCreate]) type="submit" data-pending-text="กำลังค้นหา…">ค้นหา</button>
             </form>
 
             <section aria-labelledby="account-list">
@@ -78,7 +84,7 @@
                             <a class="accounts-button" href="{{ $accounts->url(1) }}">กลับไปหน้าแรกของรายการ</a>
                         @elseif ($filters)
                             <h3>ไม่พบบัญชีที่ตรงกับการค้นหา</h3>
-                            <p>ลองใช้ชื่อหรืออีเมลบางส่วน หรือเปลี่ยนตัวกรอง</p>
+                            <p>ลองใช้ชื่อผู้ใช้ ชื่อ หรืออีเมลบางส่วน หรือเปลี่ยนตัวกรอง</p>
                             <a class="accounts-button" href="{{ route('back-office.accounts.index') }}">ล้างตัวกรอง</a>
                         @else
                             <h3>{{ $isShop ? 'ยังไม่มีบัญชีพนักงาน' : 'ยังไม่มีบัญชีหลังร้าน' }}</h3>
@@ -101,7 +107,9 @@
                                 <tr role="row">
                                     <th role="rowheader" scope="row" class="accounts-row-name">
                                         <strong>{{ $account->name }}</strong>
-                                        <span>{{ $account->email }}</span>
+                                        @if ($account->username === null || $account->username !== $account->name)
+                                            <span>{{ $account->username ?? $account->email }}</span>
+                                        @endif
                                     </th>
                                     <td role="cell" class="accounts-row-role">
                                         <span class="accounts-cell-label" aria-hidden="true">สิทธิ์</span>

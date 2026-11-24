@@ -3,7 +3,7 @@
 @section('content')
     @include('customer.partials.heading', [
         'icon' => 'receipt',
-        'heading' => 'ยืนยันการผูกออเดอร์',
+        'heading' => 'ยืนยันการเก็บออเดอร์',
         'description' => 'ตรวจรายการอาหารและบัญชีที่จะรับออเดอร์นี้ก่อนยืนยัน',
     ])
 
@@ -26,7 +26,7 @@
             <div class="customer-claim__actions" data-customer-action-group>
                 <form method="post" action="{{ route('customer.claim.confirm', $order) }}" data-customer-submit>
                     @csrf
-                    <button class="customer-button customer-button--primary" type="submit" data-pending-label="กำลังผูกออเดอร์…">ยืนยันผูกออเดอร์นี้</button>
+                    <button class="customer-button customer-button--primary" type="submit" data-pending-label="กำลังผูกออเดอร์…">ยืนยันเก็บออเดอร์นี้</button>
                 </form>
                 <form method="post" action="{{ route('customer.claim.cancel') }}" data-customer-submit>
                     @csrf
