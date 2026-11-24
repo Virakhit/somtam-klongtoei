@@ -45,8 +45,7 @@ php.exe artisan app:setup-sqlite
 if errorlevel 1 goto failed
 
 echo.
-echo Setup complete. To start the app, open a terminal in this folder and run:
-echo     php artisan serve --host=127.0.0.1 --port=8000
+echo Setup complete. Double-click run.cmd to start the app.
 echo Then open http://127.0.0.1:8000/login and choose Admin.
 popd
 pause

@@ -70,8 +70,11 @@ class SetupSqlite extends Command
             return self::FAILURE;
         }
 
-        $this->info('Create the first administrator account. The password is hidden while you type.');
+        $this->info('Create the first administrator account. Password input is masked.');
 
-        return $this->call('back-office:create-user', ['role' => BackOfficeRole::Admin->value]);
+        return $this->call('back-office:create-user', [
+            'role' => BackOfficeRole::Admin->value,
+            '--mask-password' => true,
+        ]);
     }
 }

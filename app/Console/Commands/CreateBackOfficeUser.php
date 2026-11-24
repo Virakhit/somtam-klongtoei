@@ -12,7 +12,8 @@ class CreateBackOfficeUser extends Command
 {
     protected $signature = 'back-office:create-user
                             {role : shop, admin, or employee}
-                            {--temporary-password : Require a password change on first sign-in}';
+                            {--temporary-password : Require a password change on first sign-in}
+                            {--mask-password : Show asterisks for password input in a Windows console}';
 
     protected $description = 'Create a shop, admin, or employee account for the back office';
 
@@ -45,7 +46,7 @@ class CreateBackOfficeUser extends Command
         $temporary = $this->option('temporary-password');
         $minimumLength = $temporary ? 8 : 12;
         $label = $temporary ? 'Temporary password' : 'Password';
-        $password = $this->secret("{$label} (at least {$minimumLength} characters, up to 72 bytes)", false);
+        $password = $this->readPassword("{$label} (at least {$minimumLength} characters, up to 72 bytes)");
 
         if (! is_string($password) || mb_strlen($password) < $minimumLength || strlen($password) > 72 || str_contains($password, "\0")) {
             $this->error("Enter a password with at least {$minimumLength} characters and at most 72 bytes.");
@@ -53,7 +54,7 @@ class CreateBackOfficeUser extends Command
             return self::FAILURE;
         }
 
-        if ($password !== $this->secret('Confirm password', false)) {
+        if ($password !== $this->readPassword('Confirm password')) {
             $this->error('The passwords do not match.');
 
             return self::FAILURE;
@@ -67,5 +68,38 @@ class CreateBackOfficeUser extends Command
         $this->info('Back-office account created.');
 
         return self::SUCCESS;
+    }
+
+    private function readPassword(string $prompt): ?string
+    {
+        if (! $this->option('mask-password') || PHP_OS_FAMILY !== 'Windows' || ! $this->input->isInteractive() || ! stream_isatty(STDIN)) {
+            return $this->secret($prompt, false);
+        }
+
+        $this->output->write("{$prompt}: ");
+
+        // PowerShell draws the mask in the console and sends the password only through the pipe.
+        $script = <<<'POWERSHELL'
+            $ErrorActionPreference = 'Stop'
+            $secure = Read-Host -AsSecureString
+            $password = [System.Net.NetworkCredential]::new('', $secure).Password
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes($password)
+            [Console]::OpenStandardOutput().Write($bytes, 0, $bytes.Length)
+            POWERSHELL;
+
+        $process = proc_open(['powershell.exe', '-NoLogo', '-NoProfile', '-Command', $script], [
+            0 => STDIN,
+            1 => ['pipe', 'w'],
+            2 => STDERR,
+        ], $pipes);
+
+        if (! is_resource($process)) {
+            return null;
+        }
+
+        $password = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+
+        return proc_close($process) === 0 && is_string($password) ? trim($password) : null;
     }
 }
