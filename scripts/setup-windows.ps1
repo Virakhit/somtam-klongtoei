@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Install', 'Initialize', 'Serve', 'Tunnel')]
+    [ValidateSet('Install', 'Initialize', 'Serve', 'Tunnel', 'Seed')]
     [string] $Mode = 'Install'
 )
 
@@ -239,6 +239,8 @@ try {
     }
     if ($Mode -in @('Serve', 'Tunnel')) {
         if (-not $hasBuild) { throw 'Run launcher 1 to build the frontend first.' }
+    }
+    if ($Mode -in @('Serve', 'Tunnel', 'Seed')) {
         if (-not (Test-Path -LiteralPath '.env' -PathType Leaf)) {
             throw 'Run launcher 2 to initialize the database first.'
         }
@@ -301,6 +303,11 @@ try {
         }
         'Tunnel' {
             Start-Shop $php -QuickTunnel
+        }
+        'Seed' {
+            & $php artisan db:seed --class=DemoMenuSeeder
+            if ($LASTEXITCODE -ne 0) { throw 'Demo data seeding did not finish.' }
+            Write-Host 'Demo menu, recipes, and initial stock are ready.'
         }
     }
 } catch {
