@@ -6,6 +6,8 @@ param(
 $tunnelUrl = $null
 $tunnelConnected = $false
 $browserAttempted = $false
+# cloudflared writes normal connection logs to stderr in Windows PowerShell.
+$ErrorActionPreference = 'Continue'
 
 & $Cloudflared tunnel --url $Origin --loglevel info 2>&1 | ForEach-Object {
     $line = $_.ToString()

@@ -1,6 +1,6 @@
 param(
-    [ValidateSet('Setup', 'Seed', 'Serve')]
-    [string] $Mode = 'Setup'
+    [ValidateSet('Install', 'Initialize', 'Serve', 'Tunnel')]
+    [string] $Mode = 'Install'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -103,39 +103,123 @@ function Get-ReadyNpm {
     }
 }
 
-function Install-PhpDependencies([string] $Php, [string] $CacheDirectory) {
-    $arguments = @('install', '--no-dev', '--no-interaction', '--prefer-dist')
+function Get-ReadyComposer([string] $Php, [string] $CacheDirectory) {
     $composer = Get-Command composer -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($composer -and ((& $composer.Source --version --no-ansi) -match '^Composer version 2\.')) {
-        & $composer.Source @arguments
-    } else {
-        $composerPhar = Join-Path $CacheDirectory 'composer.phar'
-        if (-not (Test-Path -LiteralPath $composerPhar -PathType Leaf)) {
-            Write-Host 'Installing Composer for this project...'
-            $installer = [IO.Path]::GetTempFileName()
-            try {
-                [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-                $response = Invoke-WebRequest -UseBasicParsing -Uri 'https://composer.github.io/installer.sig'
-                $signature = [Text.Encoding]::ASCII.GetString($response.RawContentStream.ToArray()).Trim()
-                Invoke-WebRequest -UseBasicParsing -Uri 'https://getcomposer.org/installer' -OutFile $installer
-                $sha384 = [Security.Cryptography.SHA384]::Create()
-                try {
-                    $installerHash = [BitConverter]::ToString($sha384.ComputeHash([IO.File]::ReadAllBytes($installer))).Replace('-', '')
-                } finally {
-                    $sha384.Dispose()
-                }
-                if ($installerHash -ne $signature) {
-                    throw 'Composer installer checksum did not match.'
-                }
-                & $Php $installer "--install-dir=$CacheDirectory" --2
-                if ($LASTEXITCODE -ne 0) { throw 'Composer installation failed.' }
-            } finally {
-                Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue
-            }
-        }
-        & $Php $composerPhar @arguments
+        return $composer.Source
     }
-    if ($LASTEXITCODE -ne 0) { throw 'Composer could not install the PHP dependencies.' }
+
+    $composerPhar = Join-Path $CacheDirectory 'composer.phar'
+    if (Test-Path -LiteralPath $composerPhar -PathType Leaf) {
+        if ((& $Php $composerPhar --version --no-ansi) -match '^Composer version 2\.') {
+            return $composerPhar
+        }
+    }
+
+    Write-Host 'Installing Composer for this project...'
+    $installer = [IO.Path]::GetTempFileName()
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $response = Invoke-WebRequest -UseBasicParsing -Uri 'https://composer.github.io/installer.sig'
+        $signature = [Text.Encoding]::ASCII.GetString($response.RawContentStream.ToArray()).Trim()
+        Invoke-WebRequest -UseBasicParsing -Uri 'https://getcomposer.org/installer' -OutFile $installer
+        if ((Get-FileHash -LiteralPath $installer -Algorithm SHA384).Hash -ne $signature) {
+            throw 'Composer installer checksum did not match.'
+        }
+        & $Php $installer "--install-dir=$CacheDirectory" --2 | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'Composer installation failed.' }
+    } finally {
+        Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue
+    }
+
+    return $composerPhar
+}
+
+function Find-Cloudflared {
+    $candidates = @((Join-Path (Get-Location).Path 'cloudflared.exe'))
+    $candidates += @(Get-Command cloudflared.exe -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -ExpandProperty Source)
+    $programDirectories = @("$env:LOCALAPPDATA\Programs", $env:ProgramFiles, [Environment]::GetEnvironmentVariable('ProgramFiles(x86)'))
+    foreach ($directory in $programDirectories | Where-Object { $_ }) {
+        $candidates += Join-Path $directory 'cloudflared\cloudflared.exe'
+    }
+    $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+}
+
+function Start-Shop([string] $Php, [switch] $QuickTunnel) {
+    $origin = 'http://127.0.0.1:8000'
+    $publicDirectory = (Resolve-Path -LiteralPath 'public').Path
+    $router = (Resolve-Path -LiteralPath 'vendor\laravel\framework\src\Illuminate\Foundation\resources\server.php').Path
+    $server = $null
+
+    if (Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue) {
+        throw 'Port 8000 is already in use. Stop the other shop launcher or service on that port, then try again.'
+    }
+
+    # Use the compiled assets even if a previous Vite session left public/hot behind.
+    $env:SOMTAM_DEV_HOT_FILE = Join-Path (Get-Location).Path 'storage\framework\cache\quick-tunnel-vite.hot'
+
+    if ($QuickTunnel) {
+        $cloudflared = Find-Cloudflared
+        if (-not $cloudflared) {
+            Install-WinGetPackage 'Cloudflare.cloudflared'
+            $cloudflared = Find-Cloudflared
+        }
+        if (-not $cloudflared) { throw 'cloudflared.exe was not found after installation. Add it to PATH or place it beside launcher 4.' }
+    }
+
+    Write-Host "Login page: $origin/login"
+    Write-Host 'Keep this window open. Press Ctrl+C to stop.'
+    try {
+        if (-not $QuickTunnel) {
+            Push-Location -LiteralPath $publicDirectory
+            try {
+                & $Php -S '127.0.0.1:8000' $router
+                if ($LASTEXITCODE -ne 0) { throw 'The shop server stopped with an error.' }
+            } finally {
+                Pop-Location
+            }
+            return
+        }
+
+        $startArguments = @{
+            FilePath = $Php
+            ArgumentList = ('-S 127.0.0.1:8000 "{0}"' -f $router)
+            WorkingDirectory = $publicDirectory
+            WindowStyle = 'Hidden'
+            PassThru = $true
+        }
+        $server = Start-Process @startArguments
+
+        $listener = @{ LocalAddress = '127.0.0.1'; LocalPort = 8000; State = 'Listen'; OwningProcess = $server.Id }
+        $ready = $false
+        $deadline = [DateTime]::UtcNow.AddSeconds(15)
+        while (-not $server.HasExited -and [DateTime]::UtcNow -lt $deadline) {
+            & curl.exe --noproxy '*' --fail --silent --max-time 2 --output NUL "$origin/login"
+            if ($LASTEXITCODE -eq 0) {
+                $ready = [bool] (Get-NetTCPConnection @listener -ErrorAction SilentlyContinue)
+                if ($ready) { break }
+            }
+            Start-Sleep -Milliseconds 250
+        }
+        if (-not $ready) { throw "The shop server did not become ready at $origin. Verify that launcher 2 completed." }
+
+        Write-Host 'Starting Cloudflare Quick Tunnel. Its temporary public URL will open in your browser.'
+        & (Join-Path $PSScriptRoot 'start-quick-tunnel.ps1') -Cloudflared $cloudflared -Origin $origin
+        if ($LASTEXITCODE -ne 0) { throw "Cloudflare Quick Tunnel stopped with exit code $LASTEXITCODE." }
+    } finally {
+        if ($server) {
+            if (-not $server.HasExited) {
+                try {
+                    $server.Kill()
+                    [void] $server.WaitForExit(5000)
+                } catch [InvalidOperationException] {
+                    if (-not $server.HasExited) { throw }
+                }
+            }
+            $server.Dispose()
+        }
+    }
 }
 
 $phpIniDirectory = $null
@@ -143,71 +227,80 @@ $originalPhpIniScanDir = $env:PHP_INI_SCAN_DIR
 $setupLock = $null
 try {
     Update-ProcessPath
-    $hasVendor = Test-Path -LiteralPath 'vendor\autoload.php' -PathType Leaf
-    if ($Mode -ne 'Setup' -and (-not $hasVendor -or -not (Test-Path -LiteralPath '.env' -PathType Leaf))) {
-        throw 'Run the first-time setup file first.'
-    }
-
-    if ($Mode -eq 'Setup') {
+    if ($Mode -in @('Install', 'Initialize')) {
         $cacheDirectory = Join-Path (Get-Location).Path 'storage\framework\cache'
         $setupLock = [IO.File]::Open((Join-Path $cacheDirectory 'setup-windows.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
-        $hasVendor = Test-Path -LiteralPath 'vendor\autoload.php' -PathType Leaf
+    }
+
+    $hasVendor = Test-Path -LiteralPath 'vendor\autoload.php' -PathType Leaf
+    $hasBuild = Test-Path -LiteralPath 'public\build\manifest.json' -PathType Leaf
+    if ($Mode -ne 'Install' -and -not $hasVendor) {
+        throw 'Run launcher 1 to install the project dependencies first.'
+    }
+    if ($Mode -in @('Serve', 'Tunnel')) {
+        if (-not $hasBuild) { throw 'Run launcher 1 to build the frontend first.' }
+        if (-not (Test-Path -LiteralPath '.env' -PathType Leaf)) {
+            throw 'Run launcher 2 to initialize the database first.'
+        }
     }
 
     $extensions = @('pdo_sqlite', 'fileinfo', 'mbstring', 'openssl')
-    if (-not $hasVendor) { $extensions += @('curl', 'zip') }
+    if ($Mode -eq 'Install') { $extensions += @('curl', 'zip') }
     $php = Find-ReadyPhp $extensions
-    if (-not $php -and $Mode -eq 'Setup') {
+    if (-not $php -and $Mode -eq 'Install') {
         Install-WinGetPackage 'PHP.PHP.8.4'
         $php = Find-ReadyPhp $extensions
     }
     if (-not $php) {
-        throw "PHP 8.4.1 or newer is required with these extensions: $($extensions -join ', ')."
+        throw "PHP 8.4.1 or newer is required with these extensions: $($extensions -join ', '). Run launcher 1 to check the installation."
     }
     $env:Path = "$(Split-Path -Parent $php);$env:Path"
 
     switch ($Mode) {
-        'Setup' {
+        'Install' {
             Write-Host "Using PHP: $php"
-            $npm = $null
-            if (-not (Test-Path -LiteralPath 'public\build\manifest.json' -PathType Leaf)) {
+            $npm = Get-ReadyNpm
+            if (-not $npm) {
+                Install-WinGetPackage 'OpenJS.NodeJS.LTS'
                 $npm = Get-ReadyNpm
-                if (-not $npm) {
-                    Install-WinGetPackage 'OpenJS.NodeJS.LTS'
-                    $npm = Get-ReadyNpm
-                }
-                if (-not $npm) { throw 'A supported Node.js version with npm could not be found after installation.' }
-                Write-Host "Using npm: $npm"
             }
+            if (-not $npm) { throw 'A supported Node.js version with npm could not be found after installation.' }
+            Write-Host "Using npm: $npm"
 
-            if (-not (Test-Path -LiteralPath '.env')) {
-                Copy-Item -LiteralPath '.env.example' -Destination '.env'
+            $composer = Get-ReadyComposer $php $cacheDirectory
+            Write-Host "Using Composer: $composer"
+            if (-not $hasVendor) {
+                $arguments = @('install', '--no-dev', '--no-interaction', '--prefer-dist')
+                if ($composer.EndsWith('.phar')) {
+                    & $php $composer @arguments
+                } else {
+                    & $composer @arguments
+                }
+                if ($LASTEXITCODE -ne 0) { throw 'Composer could not install the PHP dependencies.' }
             }
-            if (-not $hasVendor) { Install-PhpDependencies $php $cacheDirectory }
-            if ($npm) {
+            if (-not $hasBuild) {
                 & $npm ci --include=dev
                 if ($LASTEXITCODE -ne 0) { throw 'npm could not install the frontend dependencies.' }
                 & $npm run build
                 if ($LASTEXITCODE -ne 0) { throw 'The frontend build failed.' }
             }
 
+            Write-Host 'Tools and dependencies are ready. Run launcher 2 for first-time database setup.'
+        }
+        'Initialize' {
+            if (-not (Test-Path -LiteralPath '.env')) {
+                Copy-Item -LiteralPath '.env.example' -Destination '.env'
+            }
+
             & $php artisan app:setup-sqlite
             if ($LASTEXITCODE -ne 0) { throw 'SQLite setup did not finish.' }
-            Write-Host 'Setup complete. Double-click the file starting with 3 to start the app.'
-            Write-Host 'Then open http://127.0.0.1:8000/login and sign in with your administrator account.'
-        }
-        'Seed' {
-            & $php artisan db:seed --class=DemoMenuSeeder --no-interaction
-            if ($LASTEXITCODE -ne 0) { throw 'Demo menu seeding did not finish.' }
-            Write-Host 'Demo menu, recipe, and inventory seeding complete.'
+            Write-Host 'Setup complete. Use launcher 3 for local access or launcher 4 for a Quick Tunnel.'
         }
         'Serve' {
-            Write-Host 'Login page: http://127.0.0.1:8000/login'
-            $serveArguments = @('serve', '--host=127.0.0.1', '--port=8000')
-            # Laravel's reload mode filters out the PHP configuration environment.
-            if ($env:PHP_INI_SCAN_DIR -or $env:PHPRC) { $serveArguments += '--no-reload' }
-            & $php artisan @serveArguments
-            if ($LASTEXITCODE -ne 0) { throw 'The shop server could not start.' }
+            Start-Shop $php
+        }
+        'Tunnel' {
+            Start-Shop $php -QuickTunnel
         }
     }
 } catch {
