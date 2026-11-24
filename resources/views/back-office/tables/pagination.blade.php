@@ -1,11 +1,13 @@
-@if ($records->hasPages())
-    <nav class="table-module-pagination" aria-label="เปลี่ยนหน้า">
-        @if (! $records->onFirstPage())
-            <a class="table-module-link" rel="prev" href="{{ $records->previousPageUrl() }}">ก่อนหน้า</a>
-        @endif
-        <span>หน้า {{ $records->currentPage() }} จาก {{ $records->lastPage() }}</span>
-        @if ($records->hasMorePages())
-            <a class="table-module-link" rel="next" href="{{ $records->nextPageUrl() }}">ถัดไป</a>
-        @endif
+@if ($records->hasPages() && $records->count() > 0)
+    <nav class="table-ops__pages" aria-label="เปลี่ยนหน้า">
+        <span aria-current="page">หน้า {{ $records->currentPage() }} / {{ $records->lastPage() }}</span>
+        <div>
+            @if ($previousPage = $records->previousPageUrl())
+                <a class="table-action" rel="prev" href="{{ $previousPage }}">ก่อนหน้า</a>
+            @endif
+            @if ($nextPage = $records->nextPageUrl())
+                <a class="table-action" rel="next" href="{{ $nextPage }}">ถัดไป</a>
+            @endif
+        </div>
     </nav>
 @endif

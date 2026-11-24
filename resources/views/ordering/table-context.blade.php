@@ -1,17 +1,26 @@
-<x-back-office-layout :title="$tableSession ? 'สั่งอาหาร' : 'QR ใช้งานไม่ได้'" body-class="table-order-page">
+<x-back-office-layout :title="$tableSession ? 'สั่งอาหาร' : 'QR ใช้งานไม่ได้'" body-class="self-order-body">
     <x-slot:head>
-        <link rel="stylesheet" href="{{ asset('css/back-office-tables.css') }}">
+        @vite('resources/css/app.css')
     </x-slot:head>
 
-    <main class="table-order-context">
-        <img src="{{ asset('images/somtam-jim-jum-mark.webp') }}" alt="" width="54" height="54">
-        <strong>{{ $shopProfile->displayName() }}</strong>
-        @if ($tableSession)
-            <h1>{{ $tableSession->table->name }}</h1>
-            <p>หน้าสั่งอาหารยังไม่พร้อมใช้งาน กรุณาสั่งกับพนักงาน</p>
-        @else
-            <h1>QR ใช้งานไม่ได้</h1>
-            <p>กรุณาขอ QR ของรอบปัจจุบันจากพนักงาน</p>
-        @endif
-    </main>
+    <div class="self-order so-qr-page">
+        @include('ordering.self-order-header')
+
+        <main class="so-wrap so-recovery" id="so-main">
+            <div class="so-recovery-card">
+                <div class="so-recovery-symbol"><x-back-office-icon name="qr" /></div>
+                @if ($tableSession)
+                    <h1>{{ $tableSession->table->name }}</h1>
+                    <p>ตอนนี้ยังเปิดเมนูไม่ได้ แจ้งพนักงานที่โต๊ะเพื่อสั่งอาหารได้เลย</p>
+                @else
+                    <h1>QR ใช้งานไม่ได้</h1>
+                    <p>รอบโต๊ะอาจปิดแล้ว หรือ QR ไม่ตรงกับรอบปัจจุบัน</p>
+                    <div class="so-recovery-next">
+                        <strong>แจ้งพนักงานที่โต๊ะของคุณ</strong>
+                        <p>ขอ QR ของรอบปัจจุบัน แล้วสแกนใหม่เพื่อเปิดเมนู</p>
+                    </div>
+                @endif
+            </div>
+        </main>
+    </div>
 </x-back-office-layout>

@@ -1,5 +1,10 @@
 @php
-    $categoryFirst = $categories->keys()->contains(fn ($category) => (string) $category !== '');
+    $somTamPhoto = asset('images/som-tam-thai.webp');
+    $menuPhotos = $menu->mapWithKeys(fn ($item) => [
+        $item->id => $item->imageUrl() ?? ($item->name === 'ส้มตำไทย' ? $somTamPhoto : null),
+    ]);
+    $categoryIndices = $categories->keys()->flip();
+    $orderedMenu = $categories->flatten(1)->sortByDesc(fn ($item) => $menuPhotos->get($item->id) !== null);
 @endphp
 
 <x-back-office-layout title="สั่งอาหาร" body-class="self-order-body">
@@ -8,97 +13,65 @@
         <script src="{{ asset('js/self-order.js') }}" defer></script>
     </x-slot:head>
 
-    <main class="self-order" data-self-order data-category-first="{{ $categoryFirst ? 'true' : 'false' }}"
-        data-round="{{ $tableSession->id }}" data-attempt-scope="{{ $attemptScope }}" data-orders-url="{{ $ordersUrl }}">
-        <header class="so-masthead">
-            <div class="so-wrap so-masthead-inner">
-                <div class="so-identity">
-                    <img src="{{ asset('images/somtam-jim-jum-mark.webp') }}" alt="" width="52" height="52">
-                    <strong>{{ $shopProfile->displayName() }}</strong>
+    <div class="self-order" data-self-order data-round="{{ $tableSession->id }}" data-attempt-scope="{{ $attemptScope }}"
+        data-orders-url="{{ $ordersUrl }}">
+        @include('ordering.self-order-header')
+        @include('ordering.self-order-navigation', ['token' => $tableSession->qr_token, 'active' => 'menu'])
+
+        <main class="so-wrap so-page" id="so-main">
+            <header class="so-page-heading so-menu-hero">
+                <div>
+                    <h1>เมนูอาหาร</h1>
+                    <p>เลือกอาหารสำหรับ<strong>{{ $tableSession->table->name }}</strong></p>
                 </div>
-                <span class="so-table"><x-back-office-icon name="table" /> {{ $tableSession->table->name }}</span>
-            </div>
-        </header>
-
-        <div class="so-wrap">
-            <nav class="so-navigation" aria-label="หน้าสั่งอาหาร">
-                <button type="button" data-view="menu" aria-controls="so-menu" aria-pressed="true"><x-back-office-icon name="cutlery" /> เมนู</button>
-                <button type="button" data-view="orders" aria-controls="so-orders" aria-pressed="false"><x-back-office-icon name="receipt" /> ออเดอร์</button>
-                <a href="{{ $paymentUrl }}"><x-back-office-icon name="wallet" /> ชำระเงิน</a>
-            </nav>
-
-            <p class="so-feedback" role="status" tabindex="-1" data-feedback @if (!session('order_notice')) hidden @endif>{{ session('order_notice') }}</p>
-            <p class="so-error" role="alert" data-closed hidden>รอบโต๊ะนี้ปิดแล้ว กรุณาขอ QR ของรอบปัจจุบันจากพนักงาน</p>
-            <noscript><p class="so-error">เปิด JavaScript ในเบราว์เซอร์เพื่อเลือกอาหารและส่งออเดอร์</p></noscript>
-
-            <section id="so-menu" data-panel="menu" aria-labelledby="so-menu-title">
                 @if ($menu->isNotEmpty())
-                    <div class="so-filters">
-                        <label>
-                            <span class="sr-only">ค้นหาเมนู</span>
-                            <input type="search" data-search placeholder="ค้นหาเมนูอาหาร" autocomplete="off">
-                        </label>
-                        <div class="so-category-switcher" data-switcher aria-label="กรองหมวดอาหาร" hidden>
-                            <button type="button" data-category="all" aria-pressed="false">ทั้งหมด</button>
+                    <img src="{{ $somTamPhoto }}" alt="ส้มตำไทย" width="768" height="512" fetchpriority="high" decoding="async">
+                @endif
+            </header>
+
+            <p class="so-feedback" role="status" tabindex="-1" data-feedback @if (! session('order_notice')) hidden @endif>{{ session('order_notice') }}</p>
+            <div class="so-error" data-closed hidden>
+                <p role="alert" tabindex="-1" data-closed-message>รอบโต๊ะนี้ปิดแล้ว กรุณาขอ QR ของรอบปัจจุบันจากพนักงาน</p>
+                <a class="so-link" href="{{ route('ordering.tables.resolve', $tableSession->qr_token, absolute: false) }}">ดูวิธีเปิดเมนูใหม่</a>
+            </div>
+            <span class="sr-only" role="status" data-cart-announcement></span>
+            <noscript><p class="so-error">เปิด JavaScript ในเบราว์เซอร์เพื่อเลือกอาหารและส่งออเดอร์ หรือแจ้งพนักงานเพื่อสั่งที่โต๊ะ</p></noscript>
+
+            @if ($menu->isNotEmpty())
+                <div class="so-filters">
+                    <label for="so-search" class="sr-only">ค้นหาเมนูอาหาร</label>
+                    <input id="so-search" type="search" data-search placeholder="ค้นหาชื่ออาหาร" autocomplete="off">
+                    @if ($categories->count() > 1 || $categories->keys()->contains(fn ($category) => (string) $category !== ''))
+                        <div class="so-category-switcher" role="group" aria-label="เลือกหมวดอาหาร">
+                            <button type="button" data-category="all" aria-pressed="true">ทั้งหมด</button>
                             @foreach ($categories as $name => $items)
                                 <button type="button" data-category="{{ $loop->index }}" aria-pressed="false">{{ (string) $name === '' ? 'อื่น ๆ' : $name }}</button>
                             @endforeach
                         </div>
-                    </div>
-                @endif
-
-                @includeWhen(auth()->user()?->back_office_role === null, 'ordering.menu-highlights')
-
-                <div class="so-section-heading">
-                    <div>
-                        <button class="so-back" type="button" data-category="home" hidden>‹ หมวดอาหาร</button>
-                        <h1 id="so-menu-title" tabindex="-1" data-menu-heading>{{ $categoryFirst ? 'เลือกหมวดอาหาร' : 'เมนูอาหาร' }}</h1>
-                    </div>
-                    <button class="so-link" type="button" data-category="all" @if (! $categoryFirst) hidden @endif>ดูเมนูทั้งหมด</button>
+                    @endif
                 </div>
+            @endif
 
-                @include('ordering.reviews.menu-link')
+            @includeWhen(auth()->user()?->back_office_role === null, 'ordering.menu-highlights')
 
-                @if ($categoryFirst)
-                    <div class="so-category-grid" data-categories>
-                        @foreach ($categories as $name => $items)
-                            @php($cover = $items->first(fn ($item) => $item->image_path !== null)?->imageUrl())
-                            <button class="so-category-card" type="button" data-category="{{ $loop->index }}">
-                                @if ($cover)
-                                    <img src="{{ $cover }}" alt="" loading="lazy" decoding="async">
-                                @else
-                                    <span class="so-category-art"><x-back-office-icon name="cutlery" /></span>
-                                @endif
-                                <span class="so-category-caption">
-                                    <strong data-category-name>{{ (string) $name === '' ? 'อื่น ๆ' : $name }}</strong>
-                                    <small>{{ $items->count() }} เมนู</small>
-                                </span>
-                            </button>
-                        @endforeach
-                    </div>
-                @endif
-
-                <div class="so-product-grid" data-products @if ($categoryFirst) hidden @endif>
-                    @foreach ($categories as $items)
-                        @foreach ($items as $item)
-                            @include('ordering.self-order-product', ['item' => $item, 'categoryIndex' => $loop->parent->index])
-                        @endforeach
+            <section class="so-catalog" aria-labelledby="so-menu-title">
+                <header class="so-section-heading">
+                    <h2 id="so-menu-title" data-menu-heading tabindex="-1">อาหารทั้งหมด</h2>
+                    @include('ordering.reviews.menu-link')
+                </header>
+                <div class="so-product-grid" data-products>
+                    @foreach ($orderedMenu as $item)
+                        @include('ordering.self-order-product', ['item' => $item, 'categoryIndex' => $categoryIndices[$item->category ?? ''], 'foodPhoto' => $menuPhotos[$item->id]])
                     @endforeach
                 </div>
                 @if ($menu->isEmpty())
-                    <p class="so-empty">ขณะนี้ยังไม่มีเมนูที่เปิดขาย</p>
+                    <p class="so-empty"><strong>ขณะนี้ยังไม่มีเมนูที่เปิดขาย</strong><span>สอบถามอาหารที่สั่งได้กับพนักงานที่โต๊ะ</span></p>
                 @else
-                    <p class="so-empty" data-no-results hidden>ไม่พบเมนูที่ค้นหา ลองใช้ชื่อเมนูอื่น</p>
+                    <div class="so-empty" data-no-results hidden>
+                        <strong>ไม่พบเมนูที่ตรงกับการค้นหา</strong>
+                        <button class="so-link" type="button" data-clear-search>แสดงอาหารทั้งหมด</button>
+                    </div>
                 @endif
-            </section>
-
-            <section id="so-orders" data-panel="orders" aria-labelledby="so-orders-title" hidden>
-                <div class="so-section-heading">
-                    <h1 id="so-orders-title" tabindex="-1">ออเดอร์ของคุณ</h1>
-                    <button class="so-link" type="button" data-refresh>อัปเดตสถานะ</button>
-                </div>
-                <p class="so-error" role="status" data-history-error hidden></p>
-                <div data-history aria-busy="false"></div>
             </section>
 
             @if ($shopProfile->phone || $shopProfile->address || $shopProfile->opening_hours)
@@ -117,12 +90,17 @@
                     </dl>
                 </details>
             @endif
-        </div>
+        </main>
 
-        <button class="so-floating-cart" type="button" data-open-cart aria-haspopup="dialog" hidden>
-            <span class="so-cart-count" data-cart-count>0</span>
-            <span>ตะกร้า <strong data-cart-preview>฿0</strong></span>
-        </button>
+        <div class="so-cart-bar" data-cart-bar hidden>
+            <div class="so-wrap">
+                <button class="so-floating-cart" type="button" data-open-cart aria-haspopup="dialog" aria-controls="so-cart">
+                    <span class="so-cart-count" data-cart-count>0</span>
+                    <span data-cart-label>ดูตะกร้า</span>
+                    <strong data-cart-preview>฿0</strong>
+                </button>
+            </div>
+        </div>
 
         <dialog class="so-dialog so-product-dialog" data-product-dialog aria-labelledby="so-product-title">
             <form data-product-form>
@@ -140,12 +118,15 @@
             </form>
         </dialog>
 
-        <dialog class="so-dialog so-cart-dialog" data-cart-dialog aria-labelledby="so-cart-title">
+        <dialog id="so-cart" class="so-dialog so-cart-dialog" data-cart-dialog aria-labelledby="so-cart-title">
             <form method="post" action="{{ $submitUrl }}" data-cart-form>
                 @csrf
                 <input type="hidden" name="request_id" value="{{ $requestId }}">
                 <header class="so-cart-header">
-                    <h2 id="so-cart-title">ตะกร้าอาหาร</h2>
+                    <div>
+                        <h2 id="so-cart-title">ตรวจรายการก่อนสั่ง</h2>
+                        <p>ส่งอาหารไปที่ {{ $tableSession->table->name }}</p>
+                    </div>
                     <button class="so-close" type="button" data-close-dialog aria-label="ปิดตะกร้า">×</button>
                 </header>
                 <div class="so-sheet-body">
@@ -154,8 +135,8 @@
                 </div>
                 <p class="so-error so-sheet-error" role="alert" tabindex="-1" data-cart-error hidden></p>
                 <div class="so-cart-footer">
-                    <div class="so-cart-summary"><span>ยอดโดยประมาณ</span><strong data-cart-total>฿0</strong></div>
-                    <button class="so-primary" type="submit" data-submit disabled>ส่งออเดอร์</button>
+                    <div class="so-cart-summary"><span>ยอดอาหารก่อนส่วนลด</span><strong data-cart-total>฿0</strong></div>
+                    <button class="so-primary" type="submit" data-submit disabled>ยืนยันส่งออเดอร์</button>
                 </div>
             </form>
         </dialog>
@@ -165,7 +146,7 @@
                 <div class="so-cart-line-info">
                     <strong data-line-name></strong>
                     <span data-line-options></span>
-                    <button class="so-link" type="button" data-edit-line>แก้ไข</button>
+                    <button class="so-link" type="button" data-edit-line>แก้ไขตัวเลือก</button>
                 </div>
                 <div class="so-cart-line-quantity">
                     <strong data-line-total></strong>
@@ -177,5 +158,5 @@
                 </div>
             </li>
         </template>
-    </main>
+    </div>
 </x-back-office-layout>

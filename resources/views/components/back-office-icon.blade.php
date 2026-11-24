@@ -1,6 +1,6 @@
 @props(['name'])
 
-<svg {{ $attributes }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<svg {{ $attributes }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
     @switch($name)
         @case('shop')
             <path d="M3 10 5 4h14l2 6M3 10v1a2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0 2.25 2.25 0 0 0 4.5 0v-1H3ZM5 13v7h14v-7m-9 7v-4h4v4"/>
@@ -53,6 +53,15 @@
             @break
         @case('cutlery')
             <path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18m12-8h-4v-3a7 7 0 0 1 4-7Zm0 0v8" />
+            @break
+        @case('kitchen')
+            <path d="M6 14a4 4 0 0 1 .4-7.9 6 6 0 0 1 11.2 0A4 4 0 0 1 18 14v6H6Zm0 3h12" />
+            @break
+        @case('inventory')
+            <path d="m3 8 9-5 9 5v8l-9 5-9-5Zm0 0 9 5 9-5m-9 5v8m-4.5-15.5 9 5" />
+            @break
+        @case('alert')
+            <path d="M18 8a6 6 0 0 0-12 0c0 6-2.5 7.5-2.5 9h17c0-1.5-2.5-3-2.5-9ZM10 21h4" />
             @break
         @case('chart')
             <path d="M3 21h18M5 17v-4h3v4m3 0V9h3v8m3 0V4h3v13" />

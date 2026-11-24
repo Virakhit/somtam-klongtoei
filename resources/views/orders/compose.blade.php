@@ -4,7 +4,10 @@
         <script src="{{ asset('js/orders.js') }}" defer></script>
     </x-slot:head>
 
-    <div class="orders-page orders-compose {{ $returnUrl ? '' : 'orders-compose--customer' }}" data-order-compose>
+    @if ($returnUrl)
+        @include('orders.mobile-pos')
+    @else
+    <div class="orders-page orders-compose orders-compose--customer" data-order-compose>
         <header class="orders-heading orders-split">
             <div>
                 @if ($returnUrl)
@@ -139,4 +142,5 @@
             </details>
         @endif
     </div>
+    @endif
 </x-dynamic-component>

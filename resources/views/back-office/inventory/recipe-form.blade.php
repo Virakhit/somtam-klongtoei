@@ -1,32 +1,44 @@
 @extends('back-office.inventory.layout', ['title' => 'กำหนดสูตรอาหาร'])
 
-@section('inventory-head')
-    <script src="{{ asset('js/back-office-inventory-recipe.js') }}" defer></script>
+@section('inventory-page-title', e('สูตร '.$menuItem->name))
+
+@section('inventory-intro')
+    <p class="inventory-note">กรอกปริมาณตามหน่วยฐานต่อหนึ่งหน่วยขาย เช่น มะละกอ 150.5 กรัมต่อหนึ่งจาน</p>
+@endsection
+
+@section('inventory-actions')
+    @can('update', $menuItem)
+        <a class="inventory-button" href="{{ route('back-office.menu.edit', $menuItem) }}">แก้ไขข้อมูลเมนู</a>
+    @endcan
 @endsection
 
 @section('inventory-content')
-    <section class="inventory-panel inventory-editor" aria-labelledby="recipe-form-title">
-        <h2 id="recipe-form-title">{{ $menuItem->name }}</h2>
-        @can('update', $menuItem)
-            <a href="{{ route('back-office.menu.edit', $menuItem) }}">แก้ไขข้อมูลเมนู</a>
-        @endcan
-        <p class="inventory-note">กรอกปริมาณวัตถุดิบต่อหนึ่งหน่วยขายตามหน่วยที่แสดง เช่น มะละกอ 150.5 กรัมต่อตำไทยหนึ่งจาน</p>
-
-        @if ($ingredients->isEmpty())
-            <div class="inventory-actions">
+    @if ($ingredients->isEmpty())
+        <section class="inventory-surface inventory-editor inventory-empty-state">
+            <h2>เพิ่มวัตถุดิบก่อนกำหนดสูตร</h2>
+            <p>สูตรใช้ชื่อและหน่วยฐานของวัตถุดิบที่บันทึกในสต๊อก</p>
+            <div class="inventory-form-actions">
                 <a class="inventory-button inventory-button--primary" href="{{ route('back-office.inventory.ingredients.create') }}">เพิ่มวัตถุดิบสำหรับสูตร</a>
                 <a class="inventory-button" href="{{ route('back-office.inventory.recipes.index') }}">กลับไปสูตรอาหาร</a>
             </div>
-        @else
-            <form class="inventory-form" method="post" action="{{ route('back-office.inventory.recipes.update', $menuItem) }}">
-                @csrf
-                @method('PUT')
-                @include('back-office.inventory.recipe-fields', ['restoreInput' => true])
-                <div class="inventory-actions">
-                    <button class="inventory-button inventory-button--primary" type="submit">บันทึกสูตร</button>
+        </section>
+    @else
+        <form class="inventory-surface inventory-editor inventory-form" method="post" data-inventory-review-form data-stock-recipe
+            action="{{ route('back-office.inventory.recipes.update', $menuItem) }}">
+            @csrf
+            @method('PUT')
+            <div class="inventory-draft" data-review-draft>
+                @include('back-office.inventory.recipe-fields', ['restoreInput' => true, 'inventoryEditor' => true])
+                <div class="inventory-form-actions">
+                    <button class="inventory-button inventory-button--primary" type="submit" data-review-trigger="ทวนสูตร">บันทึกสูตร</button>
                     <a class="inventory-button" href="{{ route('back-office.inventory.recipes.index') }}">กลับไปสูตรอาหาร</a>
                 </div>
-            </form>
-        @endif
-    </section>
+            </div>
+            @include('back-office.inventory.review', [
+                'saveLabel' => 'บันทึกสูตร',
+                'reviewMessage' => 'การแก้สูตรมีผลกับออเดอร์เมื่อเข้าสู่สถานะกำลังเตรียม ยอดที่ตัดไปแล้วคงเดิม',
+            ])
+            <p class="inventory-save-progress" role="status" data-save-progress hidden>กำลังบันทึก…</p>
+        </form>
+    @endif
 @endsection

@@ -1,0 +1,43 @@
+@use('App\Enums\PaymentMethod')
+@use('App\Services\Payments\CheckoutQuote')
+
+<section class="payment-panel payment-history" aria-labelledby="payment-history-heading">
+    <header class="payment-history-heading">
+        <h2 id="payment-history-heading" tabindex="-1">รายการยืนยันล่าสุด</h2>
+    </header>
+
+    @if ($recentPayments->isEmpty())
+        <p class="payment-muted payment-history-empty">ยังไม่มีรายการยืนยันยอด</p>
+    @else
+        <div class="payment-history-scroll" tabindex="0" role="region" aria-labelledby="payment-history-heading">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">รอบโต๊ะ</th>
+                        <th scope="col">วิธีชำระ</th>
+                        <th scope="col" class="payment-number">ยอดสุทธิ (บาท)</th>
+                        <th scope="col" class="payment-number">ส่วนลด (บาท)</th>
+                        <th scope="col">ผู้ยืนยัน</th>
+                        <th scope="col">เวลายืนยัน</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($recentPayments as $payment)
+                        <tr>
+                            <th scope="row">
+                                <a href="{{ route('back-office.payments.index', ['session' => $payment->table_session_id]) }}">
+                                    {{ $payment->tableSession->table->name }} · #{{ $payment->table_session_id }}
+                                </a>
+                            </th>
+                            <td>{{ $payment->payment_method === PaymentMethod::Cash ? 'เงินสด' : 'โอน QR' }}</td>
+                            <td class="payment-number">{{ CheckoutQuote::baht($payment->net_satang) }}</td>
+                            <td class="payment-number">{{ CheckoutQuote::baht($payment->discount_satang) }}</td>
+                            <td>{{ $payment->confirmer->name }}</td>
+                            <td><time datetime="{{ $payment->confirmed_at->toIso8601String() }}">{{ $payment->confirmed_at->tz('Asia/Bangkok')->format('d/m/Y H:i') }}</time></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+</section>

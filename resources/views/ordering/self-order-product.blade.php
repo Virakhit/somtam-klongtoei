@@ -1,18 +1,21 @@
 @php
     $spices = $item->options->where('type', \App\Models\MenuOption::SPICE);
     $addons = $item->options->where('type', \App\Models\MenuOption::ADDON);
-    $imageUrl = $item->displayImageUrl();
+    $imageUrl = $foodPhoto ?? $item->displayImageUrl();
     $price = '฿'.number_format($item->price_satang / 100, $item->price_satang % 100 ? 2 : 0);
+    $from = $item->price_satang + ($spices->min('price_delta_satang') ?? 0);
+    $fromPrice = '฿'.number_format($from / 100, $from % 100 ? 2 : 0);
 @endphp
 
 <article class="so-product" data-product="{{ $item->id }}" data-price="{{ $item->price_satang }}"
-    data-group="{{ $categoryIndex }}" data-options="{{ $item->options->isNotEmpty() ? 'true' : 'false' }}">
+    data-group="{{ $categoryIndex }}" data-options="{{ $item->options->isNotEmpty() ? 'true' : 'false' }}"
+    @if ($foodPhoto) data-food-photo="{{ $foodPhoto }}" @endif>
     <button class="so-product-info" type="button" data-details aria-haspopup="dialog">
         <img src="{{ $imageUrl }}" alt="" loading="lazy" decoding="async">
         <span class="so-product-caption">
             <strong data-name>{{ $item->name }}</strong>
             <span class="so-product-description">{{ $item->description }}</span>
-            <span class="so-price">{{ $price }}</span>
+            <span class="so-price">@if ($item->options->isNotEmpty()) <small>เริ่ม</small> @endif{{ $fromPrice }}</span>
         </span>
     </button>
     <div class="so-product-actions">
@@ -30,7 +33,7 @@
         <img class="so-detail-photo" src="{{ $imageUrl }}" alt="" decoding="async">
         <div class="so-detail-content">
             <h2 id="so-product-title">{{ $item->name }}</h2>
-            <strong class="so-price">{{ $price }}</strong>
+            <p class="so-detail-price">ราคาอาหาร <strong class="so-price">{{ $price }}</strong></p>
             @if ($item->description)
                 <p>{{ $item->description }}</p>
             @endif
@@ -46,6 +49,7 @@
                             @endif
                         </label>
                     @endforeach
+                    <p class="so-option-error" id="so-spice-error" hidden>เลือกระดับความเผ็ดเพื่อเพิ่มอาหาร</p>
                 </fieldset>
             @endif
             @if ($addons->isNotEmpty())

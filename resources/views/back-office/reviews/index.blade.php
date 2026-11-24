@@ -1,105 +1,63 @@
 <x-back-office-workspace title="รีวิวลูกค้า">
     <x-slot:head>
         <link rel="stylesheet" href="{{ asset('css/back-office-reviews.css') }}">
+        <script src="{{ asset('js/back-office-reviews.js') }}" defer></script>
     </x-slot:head>
 
-    <div class="reviews-page">
+    <div class="reviews-page" data-review-page>
         <header class="workspace-heading">
             <div>
                 <h1>รีวิวลูกค้า</h1>
-                <p>ความคิดเห็นจากลูกค้าที่สั่งอาหารกับร้าน</p>
+                <p>อ่านความคิดเห็นและติดตามรีวิวที่ยังไม่มีคำตอบ</p>
             </div>
         </header>
 
         @if (session('review_status'))
-            <p class="reviews-status" role="status">{{ session('review_status') }}</p>
+            <p class="reviews-status" role="status" tabindex="-1" data-review-saved>{{ session('review_status') }}</p>
         @endif
 
-        <div class="reviews-list">
-            @forelse ($reviews as $review)
-                @php
-                    $item = $review->orderItem;
-                    $error = $errors->getBag('review'.$review->id)->first('reply');
-                    $draft = $error ? old('reply') : $review->reply;
-                @endphp
+        @if ($reviews->isNotEmpty())
+            @php($pendingCount = $reviews->getCollection()->whereNull('reply')->count())
+            <div class="reviews-toolbar" hidden data-review-filters>
+                <div class="reviews-filters" role="group" aria-label="กรองรีวิวในหน้านี้">
+                    <button type="button" aria-pressed="true" aria-controls="review-list" data-review-filter="all">ทั้งหมด {{ $reviews->count() }}</button>
+                    <button type="button" aria-pressed="false" aria-controls="review-list" data-review-filter="pending">ยังไม่ตอบ {{ $pendingCount }}</button>
+                </div>
+                <p>เฉพาะรีวิวในหน้านี้</p>
+                <p class="workspace-visually-hidden" role="status" data-review-filter-status></p>
+            </div>
 
-                <article class="workspace-panel reviews-card" id="review-{{ $review->id }}" aria-labelledby="review-title-{{ $review->id }}">
-                    <header class="reviews-card__head">
-                        <div>
-                            <h2 id="review-title-{{ $review->id }}">{{ $item->menu_item_name }}</h2>
-                            <p class="reviews-meta">ออเดอร์ #{{ $item->order_id }} · รายการ #{{ $item->id }}</p>
-                        </div>
-                        <p class="reviews-score"><x-back-office-icon name="star" /> คะแนน {{ $review->rating }}/5</p>
-                    </header>
+            <div class="reviews-list" id="review-list">
+                @foreach ($reviews as $review)
+                    @include('back-office.reviews.review', ['review' => $review, 'page' => $reviews->currentPage()])
+                @endforeach
+            </div>
 
-                    <div class="reviews-snapshot" aria-label="รายละเอียดตอนสั่ง">
-                        <p>
-                            จำนวน {{ $item->quantity }} · ฿{{ number_format($item->unit_price_satang / 100, 2) }} ต่อหน่วย
-                            · รวม ฿{{ number_format($item->line_total_satang / 100, 2) }}
-                        </p>
-                        @if ($item->options_snapshot)
-                            <ul aria-label="ตัวเลือกตอนสั่ง">
-                                @foreach ($item->options_snapshot as $option)
-                                    <li>
-                                        {{ $option['name'] }}
-                                        @if ($option['price_delta_satang'] > 0)
-                                            <span>+฿{{ number_format($option['price_delta_satang'] / 100, 2) }}</span>
-                                        @endif
-                                    </li>
-                                @endforeach
-                            </ul>
-                        @endif
-                    </div>
-
-                    <p class="reviews-meta">
-                        {{ $review->customer->name }} ·
-                        <time datetime="{{ $review->created_at->toIso8601String() }}">{{ $review->created_at->tz('Asia/Bangkok')->format('d/m/Y H:i') }}</time>
-                    </p>
-                    <p class="reviews-message">{{ $review->comment ?? 'ให้คะแนนอย่างเดียว' }}</p>
-
-                    @if ($review->reply !== null)
-                        <div class="reviews-reply">
-                            <p><strong>คำตอบจากร้าน</strong></p>
-                            <p class="reviews-message">{{ $review->reply }}</p>
-                            <p class="reviews-meta">
-                                {{ $review->responder->name }} ·
-                                <time datetime="{{ $review->replied_at->toIso8601String() }}">{{ $review->replied_at->tz('Asia/Bangkok')->format('d/m/Y H:i') }}</time>
-                            </p>
-                        </div>
-                    @else
-                        <p class="reviews-meta">ยังไม่มีคำตอบ</p>
-                    @endif
-
-                    @can('reply', $review)
-                        <details @if ($error) open @endif>
-                            <summary class="reviews-action">{{ $review->reply === null ? 'ตอบรีวิว' : 'แก้ไขคำตอบ' }}</summary>
-                            <form class="reviews-form" method="POST" action="{{ route('back-office.reviews.reply', ['review' => $review, 'page' => $reviews->currentPage()]) }}">
-                                @csrf
-                                @method('PATCH')
-                                <label for="reply-{{ $review->id }}">ข้อความตอบกลับสำหรับ {{ $item->menu_item_name }}</label>
-                                <textarea id="reply-{{ $review->id }}" name="reply" rows="3" maxlength="2000" required
-                                    @if ($error) aria-invalid="true" aria-describedby="error-{{ $review->id }}" @endif>{{ is_string($draft) ? $draft : '' }}</textarea>
-                                @if ($error)
-                                    <p class="reviews-error" id="error-{{ $review->id }}" role="alert">{{ $error }}</p>
-                                @endif
-                                <button type="submit">บันทึกคำตอบ</button>
-                            </form>
-                        </details>
-                    @endcan
-                </article>
-            @empty
-                <p class="workspace-panel workspace-empty reviews-empty">{{ $reviews->onFirstPage() ? 'ยังไม่มีรีวิวจากลูกค้า' : 'ไม่มีรีวิวในหน้านี้' }}</p>
-            @endforelse
-        </div>
+            <p class="reviews-empty" hidden data-review-empty>ตอบครบแล้วในหน้านี้</p>
+        @else
+            <div class="reviews-empty">
+                <h2>{{ $reviews->onFirstPage() ? 'ยังไม่มีรีวิวจากลูกค้า' : 'ไม่มีรีวิวในหน้านี้' }}</h2>
+                @if ($reviews->onFirstPage())
+                    <p>คะแนนและความคิดเห็นจากลูกค้าจะแสดงที่นี่เมื่อมีรีวิวใหม่</p>
+                @else
+                    <a href="{{ route('back-office.reviews.index') }}">กลับหน้าแรกของรีวิว</a>
+                @endif
+            </div>
+        @endif
 
         @if ($reviews->hasPages())
             <nav class="reviews-pages" aria-label="หน้ารีวิว">
-                @if ($reviews->previousPageUrl())
-                    <a href="{{ $reviews->previousPageUrl() }}" rel="prev">หน้าก่อนหน้า</a>
-                @endif
-                @if ($reviews->nextPageUrl())
-                    <a href="{{ $reviews->nextPageUrl() }}" rel="next">หน้าถัดไป</a>
-                @endif
+                <div>
+                    @if ($reviews->previousPageUrl())
+                        <a href="{{ $reviews->previousPageUrl() }}" rel="prev">หน้าก่อนหน้า</a>
+                    @endif
+                </div>
+                <span aria-current="page">หน้า {{ $reviews->currentPage() }}</span>
+                <div>
+                    @if ($reviews->nextPageUrl())
+                        <a href="{{ $reviews->nextPageUrl() }}" rel="next">หน้าถัดไป</a>
+                    @endif
+                </div>
             </nav>
         @endif
     </div>

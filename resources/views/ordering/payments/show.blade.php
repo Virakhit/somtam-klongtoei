@@ -1,45 +1,107 @@
-<x-back-office-layout title="ชำระเงิน">
+@use('App\Services\Payments\CheckoutQuote')
+
+@php
+    $hasOrders = $quote->orderCount > 0;
+    $hasBalance = $quote->netSatang() > 0;
+@endphp
+
+<x-back-office-layout title="ชำระเงิน" body-class="payment-customer-page">
     <x-slot:head>
         <link rel="stylesheet" href="{{ asset('css/back-office-payments.css') }}">
+        <script src="{{ asset('js/back-office-payments.js') }}" defer></script>
     </x-slot:head>
 
-    <main class="payments-page payments-page--customer">
-        <a class="payments-link" href="{{ route('ordering.tables.resolve', $token) }}">กลับหน้าสั่งอาหาร</a>
-        <section class="payments-card" aria-labelledby="customer-checkout-heading">
-            <h1 id="customer-checkout-heading">ชำระเงิน · {{ $tableName }}</h1>
-            <dl class="payments-totals">
-                <div><dt>ยอดก่อนส่วนลด</dt><dd>{{ $quote::baht($quote->subtotalSatang) }} บาท</dd></div>
-                <div><dt>{{ $quote->promotionName ? 'ส่วนลด · '.$quote->promotionName : 'ส่วนลด' }}</dt><dd>{{ $quote::baht($quote->discountSatang) }} บาท</dd></div>
-                <div class="payments-totals__net"><dt>ยอดสุทธิ</dt><dd>{{ $quote::baht($quote->netSatang()) }} บาท</dd></div>
-            </dl>
+    <div class="payment-ui payment-customer">
+        <header class="payment-customer-nav">
+            <div class="payment-customer-brand">
+                <img src="{{ asset('images/somtam-jim-jum-mark.webp') }}" width="36" height="36" alt="">
+                <span>{{ $shopProfile->displayName() }}</span>
+            </div>
+            <a class="payment-action payment-action--quiet" href="{{ route('ordering.tables.resolve', $token) }}" data-payment-menu-link>
+                <x-back-office-icon name="chevron" /> กลับหน้าสั่งอาหาร
+            </a>
+        </header>
 
-            @if ($promotions->isNotEmpty())
-                <form class="payments-confirm" method="post" action="{{ route('ordering.payments.promotion', $token) }}">
-                    @csrf
-                    <label for="promotion-id">โปรโมชันของรอบนี้</label>
-                    <select id="promotion-id" name="promotion_id" @error('promotion_id') aria-invalid="true" aria-describedby="promotion-error" @enderror>
-                        <option value="">ไม่ใช้โปรโมชัน</option>
-                        @foreach ($promotions as $promotion)
-                            <option value="{{ $promotion->getKey() }}" @selected($quote->promotionId === $promotion->getKey())>{{ $promotion->name }}</option>
-                        @endforeach
-                    </select>
-                    @error('promotion_id')
-                        <p id="promotion-error" class="field-error" role="alert">{{ $message }}</p>
-                    @enderror
-                    <button class="payments-button" type="submit">อัปเดตโปรโมชัน</button>
-                </form>
-            @elseif ($errors->has('promotion_id'))
-                <p class="field-error" role="alert">{{ $errors->first('promotion_id') }}</p>
-            @endif
-        </section>
+        <main>
+            <div class="payment-customer-columns" data-live-payment>
+                <section class="payment-panel payment-customer-bill" aria-labelledby="customer-bill-heading">
+                    <header class="payment-customer-heading">
+                        <div class="payment-customer-title">
+                            <h1 id="customer-bill-heading">ชำระเงิน · {{ $tableName }}</h1>
+                            @if ($hasOrders && $hasBalance)
+                                <span class="payment-state payment-state--waiting">ยังไม่ยืนยันการชำระ</span>
+                            @elseif ($hasOrders)
+                                <span class="payment-state payment-state--paid">ไม่มีเงินที่ต้องชำระ</span>
+                            @endif
+                        </div>
+                        <img class="payment-customer-food" src="{{ asset('images/som-tam-thai.webp') }}" width="768" height="512" alt="" decoding="async">
+                    </header>
+                    <dl class="payment-amounts">
+                        <div class="payment-total"><dt>ยอดสุทธิ</dt><dd>{{ CheckoutQuote::baht($quote->netSatang()) }} บาท</dd></div>
+                        <div><dt>ยอดก่อนส่วนลด</dt><dd>{{ CheckoutQuote::baht($quote->subtotalSatang) }} บาท</dd></div>
+                        <div>
+                            <dt>ส่วนลด @if ($quote->promotionName)<span class="payment-promo">{{ $quote->promotionName }}</span>@endif</dt>
+                            <dd>{{ $quote->discountSatang > 0 ? '−' : '' }}{{ CheckoutQuote::baht($quote->discountSatang) }} บาท</dd>
+                        </div>
+                    </dl>
 
-        <section class="payments-card payments-qr-panel" aria-labelledby="customer-qr-heading">
-            <h2 id="customer-qr-heading">QR ชำระเงิน</h2>
-            <p>{{ $shopProfile->displayName() }}</p>
-            <x-payment-qr :quote="$quote" :qr-url="$qrUrl" />
-            @if ($quote->orderCount > 0 && $quote->netSatang() > 0 && $qrUrl)
-                <p class="payments-transfer-note">โอนแล้วแจ้งพนักงานเพื่อตรวจสอบและปิดรอบโต๊ะ</p>
+                    @if ($promotions->isNotEmpty())
+                        <form class="payment-promotion-form" method="post" action="{{ route('ordering.payments.promotion', $token) }}" data-promotion-submit>
+                            @csrf
+                            <label for="promotion-id">โปรโมชันของรอบนี้</label>
+                            <div class="payment-promotion-controls">
+                                <select id="promotion-id" name="promotion_id" @error('promotion_id') aria-invalid="true" aria-describedby="promotion-error" data-payment-focus @enderror>
+                                    <option value="">ไม่ใช้โปรโมชัน</option>
+                                    @foreach ($promotions as $promotion)
+                                        <option value="{{ $promotion->getKey() }}" @selected($quote->promotionId === $promotion->getKey())>{{ $promotion->name }}</option>
+                                    @endforeach
+                                </select>
+                                <button class="payment-action payment-action--secondary" type="submit">อัปเดตโปรโมชัน</button>
+                            </div>
+                            @error('promotion_id')
+                                <p id="promotion-error" class="payment-error" role="alert">{{ $message }}</p>
+                            @enderror
+                            <p class="payment-muted" role="status" data-promotion-pending hidden>กำลังอัปเดตยอด…</p>
+                        </form>
+                    @elseif ($errors->has('promotion_id'))
+                        <p class="payment-error" role="alert" tabindex="-1" data-payment-focus>{{ $errors->first('promotion_id') }}</p>
+                    @endif
+                </section>
+
+                <section class="payment-panel payment-customer-tender" aria-labelledby="customer-payment-heading">
+                    @if (! $hasOrders)
+                        <h2 id="customer-payment-heading">รอบนี้ยังไม่มีออเดอร์ที่คิดเงินได้</h2>
+                        <p class="payment-muted">สั่งอาหารจากเมนูของโต๊ะนี้ แล้วกลับมาดูยอดอีกครั้ง</p>
+                        <a class="payment-action payment-action--primary" href="{{ route('ordering.tables.resolve', $token) }}">ไปหน้าสั่งอาหาร</a>
+                    @elseif (! $hasBalance)
+                        <h2 id="customer-payment-heading">ยอดสุทธิ 0.00 บาท</h2>
+                        <p class="payment-muted">แจ้งพนักงานให้ตรวจยอดและปิดรอบโต๊ะได้เลย</p>
+                    @else
+                        <h2 id="customer-payment-heading">{{ $qrUrl ? 'สแกน QR เพื่อโอน' : 'วิธีชำระเงิน' }}</h2>
+                        <x-payment-qr :quote="$quote" :qr-url="$qrUrl" :download="true" />
+                        @if ($qrUrl)
+                            <p class="payment-inline-note">โอนแล้วให้แจ้งพนักงานตรวจยอดก่อนโอนซ้ำ</p>
+                        @endif
+                        <div class="payment-cash-option">
+                            <h3>ชำระเงินสด</h3>
+                            <p class="payment-muted">แจ้งพนักงานที่โต๊ะเพื่อรับชำระเงิน</p>
+                        </div>
+                    @endif
+                </section>
+            </div>
+
+            @if ($hasOrders)
+                <footer class="payment-customer-status" data-live-payment>
+                    <p class="payment-muted">เมื่อพนักงานยืนยันและปิดรอบ ลิงก์นี้จะใช้ไม่ได้ หากเปิดไม่ได้หลังจ่ายแล้ว ให้สอบถามพนักงาน</p>
+                    <a class="payment-action payment-action--quiet" href="{{ route('ordering.payments.show', $token) }}" data-refresh-payment>ตรวจสถานะรอบ</a>
+                    <p class="payment-muted payment-refresh-feedback" role="status" data-refresh-feedback></p>
+                </footer>
             @endif
-        </section>
-    </main>
+
+            <section class="payment-panel payment-customer-tender payment-unavailable" aria-labelledby="payment-unavailable-heading" data-payment-unavailable hidden>
+                <h1 id="payment-unavailable-heading" tabindex="-1">ลิงก์ชำระเงินใช้ไม่ได้แล้ว</h1>
+                <p>หากจ่ายแล้ว ให้พนักงานตรวจสอบยอดก่อนจ่ายซ้ำ หากยังไม่ได้จ่าย ให้พนักงานช่วยตรวจรอบโต๊ะ</p>
+            </section>
+        </main>
+    </div>
 </x-back-office-layout>

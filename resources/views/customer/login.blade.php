@@ -1,16 +1,27 @@
-@extends('customer.layout', ['title' => 'เข้าสู่ระบบสมาชิก'])
+@extends('customer.layout', ['title' => 'เข้าสู่ระบบสมาชิก', 'layoutClass' => 'customer-main--auth'])
 
 @section('content')
-    <form class="sign-in__form" action="{{ route('customer.login.store') }}" method="post">
-        @csrf
-        @error('login')
-            <p class="form-alert" role="alert">{{ $message }}</p>
-        @enderror
-        <x-customer-account-field name="email" label="อีเมล" type="email" icon="user" autocomplete="username" maxlength="255" />
-        <x-customer-account-field name="password" label="รหัสผ่าน" type="password" icon="lock" autocomplete="current-password" />
-        <button class="sign-in__submit" type="submit">เข้าสู่ระบบ</button>
-    </form>
-    <div class="sign-in__alternate">
-        <a class="sign-in__secondary" href="{{ route('customer.register') }}">สมัครสมาชิก</a>
+    <div class="customer-auth">
+        @include('customer.partials.auth-visual')
+        <div class="customer-auth__body">
+            @include('customer.partials.auth-intro', [
+                'title' => 'เข้าสู่ระบบสมาชิก',
+                'subtitle' => 'ดูประวัติออเดอร์และรีวิวอาหารจากบัญชีของคุณ',
+                'nextStep' => 'หลังเข้าสู่ระบบ',
+            ])
+
+            <form class="customer-form" action="{{ route('customer.login.store') }}" method="post" data-customer-submit>
+                @csrf
+                @include('customer.partials.feedback', ['errorTitle' => 'เข้าสู่ระบบไม่สำเร็จ', 'errorFields' => ['email' => 'email', 'password' => 'password']])
+                <x-customer-account-field name="email" label="อีเมล" type="email" autocomplete="username" maxlength="255" />
+                <x-customer-account-field name="password" label="รหัสผ่าน" type="password" autocomplete="current-password" />
+                <button class="customer-button customer-button--primary" type="submit" data-pending-label="กำลังเข้าสู่ระบบ…">เข้าสู่ระบบ</button>
+            </form>
+
+            <div class="customer-auth__alternate">
+                <span>ยังไม่มีบัญชี?</span>
+                <a class="customer-link" href="{{ route('customer.register') }}">สมัครสมาชิก</a>
+            </div>
+        </div>
     </div>
 @endsection

@@ -2,34 +2,52 @@
 @php
     $bestSellers = $highlights->bestSellersToday();
     $promotions = $highlights->promotionNotices();
+    $featured = $bestSellers->map(fn ($name) => $menu->firstWhere('name', $name))
+        ->first(fn ($item) => $item && $menuPhotos->get($item->id));
 @endphp
 
-@if ($bestSellers->isNotEmpty())
-    <section aria-labelledby="so-best-sellers" class="mt-3 rounded-card bg-category p-card-inset text-on-category">
-        <h2 id="so-best-sellers" class="font-bold">เมนูขายดีวันนี้</h2>
-        <ol class="mt-1 flex list-decimal flex-wrap gap-x-6 gap-y-1 pl-5">
-            @foreach ($bestSellers as $name)
-                <li>{{ $name }}</li>
-            @endforeach
-        </ol>
-    </section>
-@endif
+@if ($bestSellers->isNotEmpty() || $promotions->isNotEmpty())
+    <aside class="so-highlights" data-highlights aria-label="อาหารแนะนำและโปรโมชัน">
+        @if ($bestSellers->isNotEmpty())
+            <section class="so-bestsellers" aria-labelledby="so-best-sellers">
+                @if ($featured)
+                    <img class="so-bestsellers-photo" src="{{ $menuPhotos->get($featured->id) }}" alt="{{ $featured->name }}" width="64" height="64" loading="lazy" decoding="async">
+                @endif
+                <div>
+                    <h2 id="so-best-sellers"><x-back-office-icon name="star" /> เมนูขายดีวันนี้</h2>
+                    <ol>
+                        @foreach ($bestSellers as $name)
+                            <li>{{ $name }}</li>
+                        @endforeach
+                    </ol>
+                </div>
+            </section>
+        @endif
 
-@if ($promotions->isNotEmpty())
-    <section aria-labelledby="so-promotion-notices" class="mt-3 rounded-card border-l-4 border-accent bg-surface p-card-inset">
-        <h2 id="so-promotion-notices" class="font-bold">โปรโมชันตอนนี้</h2>
-        <ul class="mt-1 space-y-2">
-            @foreach ($promotions as $promotion)
-                <li>
-                    <strong>{{ $promotion->name }}</strong>
-                    <p>ลด {{ number_format($promotion->discount_value / 100, 2) }} {{ $promotion->discount_type->unit() }}
-                        @if ($promotion->minimum_subtotal_satang > 0)
-                            เมื่อสั่งครบ {{ number_format($promotion->minimum_subtotal_satang / 100, 2) }} บาท
-                        @endif
-                    </p>
-                    <small>ถึง <time datetime="{{ $promotion->ends_at->toAtomString() }}">{{ $promotion->ends_at->tz(\App\Models\Promotion::TIMEZONE)->format('d/m/Y H:i') }}</time> น.</small>
-                </li>
-            @endforeach
-        </ul>
-    </section>
+        @if ($promotions->isNotEmpty())
+            <details class="so-promotions">
+                <summary>
+                    <x-back-office-icon name="tag" />
+                    <span>
+                        <strong>โปรโมชันตอนนี้</strong>
+                        <small>{{ $promotions->first()->name }} @if ($promotions->count() > 1) และอีก {{ $promotions->count() - 1 }} โปรโมชัน @endif</small>
+                    </span>
+                    <x-back-office-icon name="chevron" class="so-disclosure-icon" />
+                </summary>
+                <ul>
+                    @foreach ($promotions as $promotion)
+                        <li>
+                            <strong>{{ $promotion->name }}</strong>
+                            <p>ลด {{ number_format($promotion->discount_value / 100, 2) }} {{ $promotion->discount_type->unit() }}
+                                @if ($promotion->minimum_subtotal_satang > 0)
+                                    เมื่อสั่งครบ {{ number_format($promotion->minimum_subtotal_satang / 100, 2) }} บาท
+                                @endif
+                            </p>
+                            <small>ถึง <time datetime="{{ $promotion->ends_at->toAtomString() }}">{{ $promotion->ends_at->tz(\App\Models\Promotion::TIMEZONE)->format('d/m/Y H:i') }}</time> น.</small>
+                        </li>
+                    @endforeach
+                </ul>
+            </details>
+        @endif
+    </aside>
 @endif

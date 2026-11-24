@@ -1,47 +1,80 @@
-<x-back-office-workspace :title="'ประวัติรอบ · '.$table->name">
+@php
+    $listSearch = request()->query('q');
+    $listStatus = request()->query('status');
+    $listPage = filter_var(request()->query('list_page'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2]]);
+    $listQuery = array_filter([
+        'q' => is_string($listSearch) ? mb_substr(trim($listSearch), 0, 80) : null,
+        'status' => in_array($listStatus, ['available', 'open'], true) ? $listStatus : null,
+        'page' => $listPage ?: null,
+    ], fn ($value) => $value !== null && $value !== '');
+    $sessions->appends(array_intersect_key($listQuery, ['q' => true, 'status' => true]) + ($listPage ? ['list_page' => $listPage] : []));
+@endphp
+
+<x-back-office-workspace title="ประวัติรอบโต๊ะ">
     <x-slot:head>
         <link rel="stylesheet" href="{{ asset('css/back-office-tables.css') }}">
     </x-slot:head>
 
-    <div class="workspace-heading">
-        <h1>ประวัติรอบ · {{ $table->name }}</h1>
-        <a class="table-module-link" href="{{ route('back-office.tables.index') }}">กลับหน้ารายการโต๊ะ</a>
+    <div class="table-ops table-history">
+        <header class="table-history__heading">
+            <a class="table-action table-action--plain table-history__back" href="{{ route('back-office.tables.index', $listQuery) }}">
+                <x-back-office-icon name="arrow-right" /> กลับหน้าจัดการโต๊ะ
+            </a>
+            <h1>ประวัติรอบของ <span>{{ $table->name }}</span></h1>
+        </header>
+
+        <section class="table-history__ledger" aria-labelledby="table-history-sessions">
+            <header class="table-history__summary">
+                <h2 id="table-history-sessions">รอบบริการ <span>{{ $sessions->total() }} รอบ</span></h2>
+                <p>ล่าสุดก่อน · เวลาไทย (UTC+7)</p>
+            </header>
+
+            @if ($sessions->total() === 0)
+                <div class="table-ops__empty">
+                    <h3>โต๊ะนี้ยังไม่มีประวัติรอบ</h3>
+                    <p>ประวัติจะแสดงเมื่อเปิดรอบโต๊ะ</p>
+                </div>
+            @elseif ($sessions->isEmpty())
+                <div class="table-ops__empty">
+                    <h3>ไม่มีรอบในหน้านี้</h3>
+                    <a class="table-action" href="{{ $sessions->url(1) }}">ดูรอบล่าสุด</a>
+                </div>
+            @else
+                <ol class="table-history__records" role="list">
+                    @foreach ($sessions as $session)
+                        @php
+                            $openedAt = $session->opened_at->tz('Asia/Bangkok');
+                            $closedAt = $session->closed_at?->tz('Asia/Bangkok');
+                        @endphp
+                        <li class="table-history__record">
+                            <div class="table-history__round">
+                                <h3>รอบ #{{ $session->id }}</h3>
+                                <span class="table-state table-state--{{ $closedAt ? 'closed' : 'open' }}">
+                                    {{ $closedAt ? 'ปิดแล้ว' : 'เปิดรอบอยู่' }}
+                                </span>
+                            </div>
+                            <dl class="table-history__times">
+                                <div>
+                                    <dt>เปิดรอบ</dt>
+                                    <dd><time datetime="{{ $openedAt->toIso8601String() }}">{{ $openedAt->format('d/m/Y') }} <span>{{ $openedAt->format('H:i') }} น.</span></time></dd>
+                                </div>
+                                <div>
+                                    <dt>ปิดรอบ</dt>
+                                    <dd>
+                                        @if ($closedAt)
+                                            <time datetime="{{ $closedAt->toIso8601String() }}">{{ $closedAt->format('d/m/Y') }} <span>{{ $closedAt->format('H:i') }} น.</span></time>
+                                        @else
+                                            <span class="table-history__pending">ยังไม่ปิดรอบ</span>
+                                        @endif
+                                    </dd>
+                                </div>
+                            </dl>
+                        </li>
+                    @endforeach
+                </ol>
+            @endif
+
+            @include('back-office.tables.pagination', ['records' => $sessions])
+        </section>
     </div>
-
-    <section class="workspace-panel" aria-label="ประวัติรอบของโต๊ะ">
-        @if ($sessions->isEmpty())
-            <p class="workspace-empty">โต๊ะนี้ยังไม่มีประวัติรอบ</p>
-        @else
-            <div class="workspace-table-scroll" tabindex="0" role="region" aria-label="ตารางประวัติรอบ">
-                <table class="workspace-data-table table-module-records">
-                    <thead>
-                        <tr>
-                            <th scope="col">รอบ</th>
-                            <th scope="col">เปิดรอบ</th>
-                            <th scope="col">ปิดรอบ</th>
-                            <th scope="col">สถานะ</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($sessions as $session)
-                            <tr>
-                                <td>#{{ $session->id }}</td>
-                                <td>{{ $session->opened_at->tz('Asia/Bangkok')->format('d/m/Y H:i') }} น.</td>
-                                <td>{{ $session->closed_at?->tz('Asia/Bangkok')->format('d/m/Y H:i') ?? '—' }}</td>
-                                <td>
-                                    @if ($session->closed_at)
-                                        <span class="workspace-pill workspace-pill--shop">ปิดแล้ว</span>
-                                    @else
-                                        <span class="workspace-pill workspace-pill--pink">เปิดรอบอยู่</span>
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        @endif
-
-        @include('back-office.tables.pagination', ['records' => $sessions])
-    </section>
 </x-back-office-workspace>

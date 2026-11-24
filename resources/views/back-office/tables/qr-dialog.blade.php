@@ -1,29 +1,50 @@
 @php
     $shopName = $shopProfile->displayName();
     $tableName = $tableSession->table->name;
-    $tableLabel = ctype_digit($tableName) ? 'โต๊ะ '.$tableName : $tableName;
+    $tableLabel = str_starts_with($tableName, 'โต๊ะ') ? $tableName : 'โต๊ะ '.$tableName;
 @endphp
 
-<dialog class="table-qr-dialog" aria-labelledby="table-qr-heading" data-table-qr-dialog open
-    @if (mb_strwidth($shopName) + mb_strwidth($tableLabel) > 45) data-table-qr-long-slip @endif>
-    <div class="table-qr-dialog__slip">
-        <p class="table-qr-dialog__shop">{{ $shopName }}</p>
-        <h2 id="table-qr-heading">QR สั่งอาหาร</h2>
-        <p class="table-qr-dialog__table">{{ $tableLabel }}</p>
-        <img data-table-qr alt="สแกน QR เพื่อสั่งอาหารที่โต๊ะ {{ $tableName }}" width="256" height="256" hidden>
-        <p data-table-qr-help hidden>สแกน QR เพื่อสั่งอาหาร</p>
-    </div>
-    <p class="table-qr-dialog__error table-module-error" role="status" data-table-qr-error hidden>สร้าง QR ไม่สำเร็จ กรุณาเปิดลิงก์สั่งอาหาร</p>
-    <div class="table-qr-dialog__actions">
-        <a class="table-module-link" href="{{ route('ordering.tables.resolve', ['token' => $tableSession->qr_token]) }}" rel="noreferrer" data-table-order-link>เปิดลิงก์สั่งอาหาร</a>
-        <a class="table-module-button" href="{{ route('back-office.tables.index', $listQuery) }}" data-table-qr-close autofocus>ปิด</a>
-        <div class="table-qr-dialog__print-options" data-table-qr-print-options hidden>
-            <label class="workspace-visually-hidden" for="table-qr-paper">หน้ากว้างกระดาษ</label>
-            <select id="table-qr-paper" class="table-module-button" data-table-qr-paper>
-                <option value="58">58 มม.</option>
-                <option value="80">80 มม.</option>
-            </select>
-            <button class="table-module-button table-module-button--primary" type="button" data-table-qr-print>พิมพ์ใบ QR</button>
+<link rel="stylesheet" href="{{ asset('css/back-office-table-qr.css') }}">
+
+<dialog class="table-qr-workspace table-qr-surface" aria-labelledby="table-qr-heading" aria-describedby="table-qr-table"
+    data-table-qr-dialog open @if (mb_strwidth($shopName) + mb_strwidth($tableLabel) > 45) data-table-qr-long-slip @endif>
+    <header class="table-qr-workspace__header">
+        <h2 id="table-qr-heading" tabindex="-1" autofocus>QR สั่งอาหาร</h2>
+        <a class="table-qr-control table-qr-control--secondary" href="{{ route('back-office.tables.index', $listQuery) }}" data-table-qr-close>ปิด</a>
+    </header>
+
+    <div class="table-qr-workspace__body">
+        <figure class="table-qr-slip">
+            <p class="table-qr-slip__shop">{{ $shopName }}</p>
+            <p class="table-qr-slip__table" id="table-qr-table">{{ $tableLabel }}</p>
+            <p class="table-qr-slip__session">รอบ #{{ $tableSession->id }}</p>
+            <div class="table-qr-stage" data-table-qr-alt="QR สั่งอาหารสำหรับ {{ $tableLabel }}">
+                <p class="table-qr-stage__status" role="status" data-table-qr-status></p>
+                <noscript><p class="table-qr-stage__status">เปิดลิงก์สั่งอาหารเพื่อใช้งานต่อ</p></noscript>
+            </div>
+            <figcaption data-table-qr-help hidden>สแกน QR เพื่อสั่งอาหาร</figcaption>
+        </figure>
+
+        <div class="table-qr-workspace__actions">
+            <fieldset class="table-qr-paper" data-table-qr-print-options disabled>
+                <legend>หน้ากว้างกระดาษ</legend>
+                <div class="table-qr-paper__choices">
+                    <label>
+                        <input type="radio" name="table-qr-paper" value="58" data-table-qr-paper checked>
+                        <span>58 มม.</span>
+                    </label>
+                    <label>
+                        <input type="radio" name="table-qr-paper" value="80" data-table-qr-paper>
+                        <span>80 มม.</span>
+                    </label>
+                </div>
+                <button class="table-qr-control table-qr-control--print" type="button" data-table-qr-print>พิมพ์ใบ QR</button>
+            </fieldset>
+
+            <div class="table-qr-workspace__links">
+                <button class="table-qr-control table-qr-control--link" type="button" title="เลือกบันทึกเป็น PDF ในหน้าต่างพิมพ์" data-table-qr-pdf disabled>จัดหน้า PDF</button>
+                <a class="table-qr-control table-qr-control--link" href="{{ route('ordering.tables.resolve', ['token' => $tableSession->qr_token]) }}" rel="noreferrer" data-table-order-link>เปิดลิงก์สั่งอาหาร</a>
+            </div>
         </div>
     </div>
 </dialog>

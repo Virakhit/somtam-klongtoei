@@ -14,7 +14,10 @@
         @endif
 
         @if ($errors->any() && ! ($showCreateModal ?? false) && empty($editMenuItem))
-            @include('back-office.menu.errors')
+            @include('back-office.menu.errors', [
+                'focusErrors' => true,
+                'errorFormId' => request()->routeIs('back-office.menu.create', 'back-office.menu.edit') ? 'menu' : null,
+            ])
         @endif
 
         @yield('menu-content')

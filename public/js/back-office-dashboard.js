@@ -54,6 +54,9 @@ document.addEventListener('click', (event) => {
     }
 });
 
+const alertStatus = document.querySelector('.overview [data-latest-error]');
+if (alertStatus) alertStatus.textContent = 'กำลังโหลดรายการแจ้งเตือน…';
+
 const tablePanel = document.querySelector('[data-table-panel]');
 
 if (tablePanel) {
@@ -62,6 +65,7 @@ if (tablePanel) {
     const tables = [...tablePanel.querySelectorAll('[data-table-status]')];
     const expand = tablePanel.querySelector('[data-table-expand]');
     const result = tablePanel.querySelector('[data-table-result]');
+    const empty = tablePanel.querySelector('[data-table-empty]');
     const compactLimit = 10;
     let status = 'all';
     let expanded = false;
@@ -75,6 +79,7 @@ if (tablePanel) {
         expand.hidden = status !== 'all' || tables.length <= compactLimit;
         expand.setAttribute('aria-expanded', String(expanded));
         expand.textContent = expanded ? 'ย่อรายการโต๊ะ' : `ดูครบ ${tables.length} โต๊ะ`;
+        if (empty) empty.hidden = visible.length > 0;
         if (announce) result.textContent = `แสดง ${visible.length} โต๊ะ`;
     }
 

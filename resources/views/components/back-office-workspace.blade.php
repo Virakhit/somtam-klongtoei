@@ -18,20 +18,27 @@
         <aside class="workspace-sidebar" data-sidebar>
             <div class="workspace-sidebar__top">
                 <a class="workspace-identity" href="{{ route($role->dashboardRoute()) }}">
-                    <img src="{{ asset('images/somtam-jim-jum-mark.webp') }}" alt="" width="46" height="46">
-                    <span><strong>{{ $shopProfile->displayName() }}</strong><small>Back Office</small></span>
+                    <img src="{{ asset('images/somtam-jim-jum-mark.webp') }}" alt="" width="40" height="40">
+                    <span><strong>{{ $shopProfile->displayName() }}</strong><small>หลังร้าน</small></span>
                 </a>
-                <button class="workspace-menu" type="button" data-menu-toggle aria-label="เมนูหลังร้าน" aria-controls="workspace-navigation" aria-expanded="false" hidden>
+                <button class="workspace-menu" type="button" data-menu-toggle aria-controls="workspace-navigation" aria-expanded="false" hidden>
                     <x-back-office-icon name="menu" />
+                    เมนูหลังร้าน
                 </button>
             </div>
             <nav id="workspace-navigation" class="workspace-nav" aria-label="เมนูหลังร้าน">
-                <a href="{{ route($role->dashboardRoute()) }}" class="workspace-nav__home" @if ($dashboardCurrent) aria-current="page" @endif>
+                <a href="{{ route($role->dashboardRoute()) }}" class="workspace-nav__home" @if ($dashboardCurrent || $dashboard) aria-current="page" @endif>
                     <x-back-office-icon name="home" /> หน้าแรก
                 </a>
                 <x-back-office-module-links />
                 @isset($dashboardNavigation)
-                    <div class="workspace-nav__sections">{{ $dashboardNavigation }}</div>
+                    <details class="workspace-nav__shortcuts">
+                        <summary>
+                            <span>ทางลัดจากภาพรวม</span>
+                            <x-back-office-icon name="chevron" />
+                        </summary>
+                        <div class="workspace-nav__sections">{{ $dashboardNavigation }}</div>
+                    </details>
                 @endisset
             </nav>
         </aside>
@@ -39,30 +46,38 @@
         <div class="workspace-body">
             <header class="workspace-toolbar">
                 <nav class="workspace-context" aria-label="ตำแหน่งปัจจุบัน">
-                    <x-back-office-icon name="home" />
-                    @if ($dashboard)
-                        <span aria-current="page">หลังร้าน</span>
-                    @else
-                        <a href="{{ route($role->dashboardRoute()) }}">หลังร้าน</a>
-                        <x-back-office-icon name="chevron" class="workspace-context__separator" />
-                        <span aria-current="page">{{ $title }}</span>
-                    @endif
+                    <ol class="workspace-context__trail" role="list">
+                        @unless ($dashboard)
+                            <li><a href="{{ route($role->dashboardRoute()) }}">หน้าแรก</a></li>
+                        @endunless
+                        <li aria-current="page">
+                            @unless ($dashboard)
+                                <x-back-office-icon name="chevron" class="workspace-context__separator" />
+                            @endunless
+                            <span>{{ $title }}</span>
+                        </li>
+                    </ol>
                 </nav>
                 <details class="workspace-disclosure workspace-profile">
-                    <summary class="workspace-control workspace-profile__trigger">
+                    <summary class="workspace-control workspace-profile__trigger" aria-label="เมนูบัญชี {{ auth()->user()->name }}">
                         <span class="workspace-profile__avatar"><x-back-office-icon name="user" /></span>
                         <span class="workspace-profile__identity">
                             <strong>{{ auth()->user()->name }}</strong>
                             <small>{{ $shop ? 'ผู้ดูแลร้าน' : $role->label() }}</small>
                         </span>
-                        <span class="workspace-visually-hidden">เมนูบัญชี</span>
+                        <span class="workspace-profile__compact-label">บัญชี</span>
                         <x-back-office-icon name="chevron" class="workspace-chevron" />
                     </summary>
                     <div class="workspace-disclosure__panel">
-                        <p>{{ auth()->user()->name }}</p>
+                        <p class="workspace-profile__details">
+                            <strong>{{ auth()->user()->name }}</strong>
+                            <small>{{ $shop ? 'ผู้ดูแลร้าน' : $role->label() }}</small>
+                        </p>
                         <form action="{{ route('logout') }}" method="post">
                             @csrf
-                            <button type="submit"><x-back-office-icon name="logout" /> ออกจากระบบ</button>
+                            <button class="workspace-button workspace-button--quiet" type="submit">
+                                <x-back-office-icon name="logout" /> ออกจากระบบ
+                            </button>
                         </form>
                     </div>
                 </details>

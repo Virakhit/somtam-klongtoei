@@ -1,25 +1,39 @@
+@php
+    $emptyMessages = [
+        'pending' => 'ออเดอร์ใหม่จาก QR และ Mobile POS จะแสดงที่นี่',
+        'accepted' => 'ยังไม่มีออเดอร์รอเริ่มทำ',
+        'preparing' => 'ยังไม่มีออเดอร์ที่กำลังทำ',
+        'ready' => 'ยังไม่มีออเดอร์รอเสิร์ฟ',
+    ];
+@endphp
+
 @foreach ($lanes as $lane)
     @php($status = $lane['status'])
     <section class="kitchen-lane" data-lane="{{ $status->value }}" aria-labelledby="kitchen-{{ $status->value }}">
         <header class="kitchen-lane-heading">
             <h2 id="kitchen-{{ $status->value }}" tabindex="-1">{{ $status->label() }}</h2>
-            <span class="kitchen-count" aria-label="{{ $lane['orders']->count() }} ออเดอร์">{{ $lane['orders']->count() }}</span>
+            <span class="kitchen-count"><span data-lane-count>{{ $lane['orders']->count() }}</span> <span class="kitchen-visually-hidden">ออเดอร์</span></span>
         </header>
 
-        <div class="kitchen-tickets">
-            @forelse ($lane['orders'] as $order)
+        <p class="kitchen-empty" data-lane-empty @if ($lane['orders']->isNotEmpty()) hidden @endif>{{ $emptyMessages[$status->value] }}</p>
+        <div class="kitchen-tickets" data-lane-tickets>
+            @foreach ($lane['orders'] as $order)
                 <article class="kitchen-ticket" id="kitchen-order-{{ $order->id }}" data-order-id="{{ $order->id }}"
                     data-status="{{ $status->value }}" data-update-url="{{ route('back-office.orders.update', $order) }}"
                     aria-labelledby="kitchen-order-title-{{ $order->id }}">
                     <header class="kitchen-ticket-heading">
+                        <div class="kitchen-ticket-lead">
+                            <h3 id="kitchen-order-title-{{ $order->id }}" data-table-name>{{ $order->tableSession->table->name }}</h3>
+                            <div class="kitchen-wait" data-wait-start="{{ $order->created_at->timestamp }}" hidden>
+                                <span>ตั้งแต่สั่ง</span>
+                                <strong data-wait></strong>
+                            </div>
+                        </div>
                         <div class="kitchen-ticket-meta">
                             <span>ออเดอร์ #{{ $order->id }}</span>
-                            <span>{{ $order->source->label() }}</span>
-                        </div>
-                        <h3 id="kitchen-order-title-{{ $order->id }}">{{ $order->tableSession->table->name }}</h3>
-                        <div class="kitchen-ticket-meta">
                             <span>รอบโต๊ะ #{{ $order->table_session_id }}</span>
-                            <time datetime="{{ $order->created_at->toIso8601String() }}">{{ $order->created_at->timezone('Asia/Bangkok')->format('d/m H:i') }} น.</time>
+                            <span>{{ $order->source->label() }}</span>
+                            <time datetime="{{ $order->created_at->toIso8601String() }}">สั่ง {{ $order->created_at->timezone('Asia/Bangkok')->format('d/m H:i') }} น.</time>
                         </div>
                     </header>
 
@@ -29,7 +43,7 @@
                                 <span class="kitchen-quantity" aria-label="จำนวน {{ $item->quantity }}">×{{ $item->quantity }}</span>
                                 <div>
                                     <strong>{{ $item->menu_item_name }}</strong>
-                                    @foreach ($item->options_snapshot ?? [] as $option)
+                                    @foreach (collect($item->options_snapshot ?? [])->sortBy(fn ($option) => ($option['type'] ?? null) !== \App\Models\MenuOption::SPICE) as $option)
                                         <div class="kitchen-option">
                                             @if (($option['type'] ?? null) === \App\Models\MenuOption::ADDON)
                                                 เพิ่ม {{ $option['name'] }}
@@ -44,13 +58,12 @@
                     </ul>
 
                     <footer class="kitchen-ticket-action">
-                        <button type="button" data-next-status="{{ $status->next()->value }}" disabled
+                        <button class="kitchen-primary" type="button" data-next-status="{{ $status->next()->value }}" disabled
+                            @if ($status === \App\Enums\OrderStatus::Ready) aria-haspopup="dialog" @endif
                             aria-label="{{ $lane['action'] }} #{{ $order->id }}">{{ $lane['action'] }}</button>
                     </footer>
                 </article>
-            @empty
-                <p class="kitchen-empty">ไม่มีออเดอร์ในคิวนี้</p>
-            @endforelse
+            @endforeach
         </div>
     </section>
 @endforeach

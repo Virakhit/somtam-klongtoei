@@ -2,35 +2,73 @@
     const kitchen = document.querySelector('[data-kitchen]');
     const board = kitchen.querySelector('[data-board]');
     const connection = kitchen.querySelector('[data-connection]');
+    const lastUpdate = kitchen.querySelector('[data-last-update]');
     const notice = kitchen.querySelector('[data-notice]');
+    const activity = kitchen.querySelector('[data-activity]');
+    const queueNav = kitchen.querySelector('[data-queue-nav]');
     const refreshButton = kitchen.querySelector('[data-refresh]');
     const soundButton = kitchen.querySelector('[data-sound]');
+    const serveDialog = kitchen.querySelector('[data-serve-dialog]');
+    const confirmServed = serveDialog.querySelector('[data-confirm-served]');
     const csrf = document.querySelector('meta[name="csrf-token"]').content;
     const AudioContext = window.AudioContext || window.webkitAudioContext;
+    const clockFormat = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', timeStyle: 'short' });
+    const lanes = new Map(Array.from(board.querySelectorAll('[data-lane]'), lane => [lane.dataset.lane, lane]));
 
-    let previousOrders = readOrders(board);
+    let tickets = readTickets(board);
     let boardMarkup = board.innerHTML.trim();
+    let clockOffset = 0;
     let refreshInFlight;
     let saving = false;
+    let servingId;
     let audio;
     let soundOn = false;
 
     const connectionMessages = {
         online: 'เชื่อมต่อแล้ว',
-        offline: 'ขาดการเชื่อมต่อ กำลังแสดงคิวล่าสุดที่โหลดได้',
-        restricted: 'เข้าใช้งานจอครัวไม่ได้ กรุณากลับหลังร้านเพื่อตรวจสอบบัญชี',
+        offline: 'ขาดการเชื่อมต่อ แสดงคิวล่าสุดและพักการเปลี่ยนสถานะ',
+        restricted: 'เข้าใช้งานจอครัวไม่ได้ กลับหลังร้านเพื่อเข้าสู่ระบบหรือตรวจสิทธิ์',
     };
 
-    function readOrders(root) {
+    function readTickets(root) {
         return new Map(Array.from(root.querySelectorAll('[data-order-id]'), ticket => [
-            ticket.dataset.orderId, ticket.dataset.status,
+            ticket.dataset.orderId, { node: ticket, markup: ticket.outerHTML, status: ticket.dataset.status },
         ]));
+    }
+
+    function updateWaits() {
+        const now = Date.now() + clockOffset;
+        board.querySelectorAll('[data-wait-start]').forEach(wait => {
+            const minutes = Math.max(0, Math.floor((now - Number(wait.dataset.waitStart) * 1000) / 60000));
+            const elapsed = minutes === 0 ? 'ต่ำกว่า 1 นาที' : minutes >= 60
+                ? `${Math.floor(minutes / 60)} ชม. ${minutes % 60} นาที`
+                : `${minutes} นาที`;
+            const label = wait.querySelector('[data-wait]');
+            if (label.textContent !== elapsed) label.textContent = elapsed;
+            wait.hidden = false;
+        });
+    }
+
+    function syncClock(serverDate) {
+        const serverTime = Number.isFinite(serverDate) ? serverDate : Date.now();
+        const stamp = lastUpdate.querySelector('time');
+        clockOffset = serverTime - Date.now();
+        stamp.dateTime = new Date(serverTime).toISOString();
+        stamp.textContent = clockFormat.format(serverTime);
+        lastUpdate.hidden = false;
+        updateWaits();
+    }
+
+    function tell(message, kind = 'default') {
+        notice.dataset.kind = kind;
+        notice.textContent = message;
     }
 
     function updateControls() {
         const canAdvance = connection.dataset.state === 'online' && !saving;
         board.querySelectorAll('[data-next-status]').forEach(button => { button.disabled = !canAdvance; });
-        refreshButton.disabled = saving || Boolean(refreshInFlight);
+        confirmServed.disabled = !canAdvance;
+        refreshButton.disabled = saving;
     }
 
     function setConnection(state) {
@@ -53,29 +91,39 @@
                 signal: controller.signal,
             });
 
-            return { status: response.status, data: response.ok ? await response.json() : null };
+            return {
+                status: response.status,
+                data: response.ok ? await response.json() : null,
+                serverDate: Date.parse(response.headers.get('Date')),
+            };
         } finally {
             window.clearTimeout(timeout);
         }
     }
 
     function restrictAccess() {
-        board.replaceChildren();
+        const moveFocus = board.contains(document.activeElement) || serveDialog.open;
+        if (serveDialog.open) serveDialog.close('cancel');
+        for (const { node } of tickets.values()) node.remove();
+        for (const name of lanes.keys()) updateQueueCount(name, 0);
+        board.hidden = queueNav.hidden = lastUpdate.hidden = true;
         boardMarkup = '';
-        previousOrders = null;
-        notice.textContent = '';
+        tickets = new Map();
+        activity.textContent = '';
+        tell('');
         setConnection('restricted');
+        if (moveFocus) kitchen.querySelector('[data-back-office]').focus();
     }
 
-    function reportChanges(currentOrders, localChange) {
-        if (!previousOrders) return;
+    function reportChanges(incoming, localChange) {
+        if (board.hidden) return;
 
-        const arrivals = [...currentOrders.keys()].filter(id => !previousOrders.has(id));
+        const arrivals = [...incoming.keys()].filter(id => !tickets.has(id));
         const expectedStatus = localChange?.status === 'served' ? null : localChange?.status;
-        const otherChanges = [...previousOrders].filter(([id, previousStatus]) => {
-            const currentStatus = currentOrders.get(id) ?? null;
+        const otherChanges = [...tickets].filter(([id, previous]) => {
+            const currentStatus = incoming.get(id)?.status ?? null;
 
-            return currentStatus !== previousStatus && !(id === localChange?.id && currentStatus === expectedStatus);
+            return currentStatus !== previous.status && !(id === localChange?.id && currentStatus === expectedStatus);
         });
 
         const messages = [];
@@ -84,41 +132,65 @@
             playAlert();
         }
         if (otherChanges.length) messages.push(`อัปเดตคิวจากจออื่น ${otherChanges.length} ออเดอร์แล้ว`);
-        if (messages.length) notice.textContent = messages.join(' · ');
+        if (messages.length) activity.textContent = messages.join(' · ');
+    }
+
+    function updateQueueCount(name, count) {
+        const lane = lanes.get(name);
+        const value = String(count);
+        const countLabel = lane.querySelector('[data-lane-count]');
+        const jumpCount = queueNav.querySelector(`[data-queue-link="${name}"] [data-queue-count]`);
+        if (countLabel.textContent !== value) countLabel.textContent = value;
+        if (jumpCount.textContent !== value) jumpCount.textContent = value;
+        lane.querySelector('[data-lane-empty]').hidden = count > 0;
+    }
+
+    function reconcileLane(incomingLane, incoming) {
+        const name = incomingLane.dataset.lane;
+        const list = lanes.get(name).querySelector('[data-lane-tickets]');
+        const orderNodes = incomingLane.querySelectorAll('[data-order-id]');
+        let anchor = list.firstElementChild;
+
+        for (const orderNode of orderNodes) {
+            const id = orderNode.dataset.orderId;
+            const updated = incoming.get(id);
+            const existing = tickets.get(id);
+            if (existing?.markup === updated.markup) updated.node = existing.node;
+            if (updated.node !== anchor) list.insertBefore(updated.node, anchor);
+            anchor = updated.node.nextElementSibling;
+        }
+        updateQueueCount(name, orderNodes.length);
     }
 
     function applyBoard(html, localChange) {
-        if (html === boardMarkup) {
-            setConnection('online');
-            return;
-        }
+        if (html === boardMarkup) return;
 
         const active = document.activeElement;
-        const activeTicket = active.closest('[data-order-id]');
         const activeLane = board.contains(active) ? active.closest('[data-lane]') : null;
         const template = document.createElement('template');
         template.innerHTML = html;
 
-        const currentOrders = readOrders(template.content);
-        reportChanges(currentOrders, localChange);
-        previousOrders = currentOrders;
+        const incoming = readTickets(template.content);
+        reportChanges(incoming, localChange);
+        for (const [id, previous] of tickets) {
+            if (incoming.get(id)?.markup !== previous.markup) previous.node.remove();
+        }
+        template.content.querySelectorAll('[data-lane]').forEach(lane => reconcileLane(lane, incoming));
+        tickets = incoming;
         boardMarkup = html;
-        board.replaceChildren(template.content);
-        setConnection('online');
+        board.hidden = queueNav.hidden = false;
 
-        if (activeLane) {
-            const sameTicket = activeTicket && currentOrders.get(activeTicket.dataset.orderId) === activeTicket.dataset.status;
-            const focusTarget = sameTicket
-                ? document.getElementById(activeTicket.id).querySelector('[data-next-status]')
-                : document.getElementById(`kitchen-${activeLane.dataset.lane}`);
-
-            focusTarget?.focus({ preventScroll: true });
+        if (serveDialog.open && tickets.get(servingId)?.status !== 'ready') {
+            serveDialog.close('cancel');
+            document.getElementById('kitchen-ready').focus();
+        } else if (activeLane && !active.isConnected) {
+            activeLane.querySelector('h2').focus();
         }
     }
 
     async function loadBoard(localChange) {
         try {
-            const { status, data } = await requestJson(kitchen.dataset.snapshotUrl);
+            const { status, data, serverDate } = await requestJson(kitchen.dataset.snapshotUrl);
             if ([401, 403, 419].includes(status)) {
                 restrictAccess();
                 return false;
@@ -126,6 +198,8 @@
 
             if (!navigator.onLine || typeof data?.html !== 'string') throw new Error('Snapshot unavailable');
             applyBoard(data.html.trim(), localChange);
+            syncClock(serverDate);
+            setConnection('online');
 
             return true;
         } catch {
@@ -138,9 +212,7 @@
         if (!refreshInFlight) {
             refreshInFlight = loadBoard(localChange).finally(() => {
                 refreshInFlight = null;
-                updateControls();
             });
-            updateControls();
         }
 
         return refreshInFlight;
@@ -152,14 +224,17 @@
         const status = button.dataset.nextStatus;
         const lane = ticket.closest('[data-lane]').dataset.lane;
         const restoreFocus = document.activeElement === button;
+        const buttonText = button.textContent;
         saving = true;
+        button.textContent = 'กำลังบันทึก…';
+        button.setAttribute('aria-busy', 'true');
         updateControls();
 
         try {
             await refreshInFlight;
             if (connection.dataset.state !== 'online') return;
 
-            notice.textContent = `กำลังบันทึกออเดอร์ #${id}`;
+            tell(`กำลังบันทึกออเดอร์ #${id}`);
             const result = await requestJson(updateUrl, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
@@ -172,25 +247,30 @@
             }
 
             if (result.status === 409) {
-                notice.textContent = `ออเดอร์ #${id} เปลี่ยนสถานะหรือรอบโต๊ะปิดแล้ว กำลังโหลดคิวล่าสุด`;
-                await refresh({ id, status: null });
+                const loaded = await refresh({ id, status: null });
+                if (connection.dataset.state !== 'restricted') {
+                    tell(`ออเดอร์ #${id} เปลี่ยนสถานะหรือรอบโต๊ะปิดแล้ว${loaded ? ' โหลดคิวล่าสุดแล้ว' : ''}`, 'warning');
+                }
                 return;
             }
 
             if (typeof result.data?.changed !== 'boolean') throw new Error('Update outcome unavailable');
 
-            notice.textContent = result.data.changed
-                ? `บันทึกออเดอร์ #${id} แล้ว`
-                : `ออเดอร์ #${id} อัปเดตจากจออื่นแล้ว`;
+            tell(result.data.changed
+                ? (status === 'served' ? `ออเดอร์ #${id} เสิร์ฟแล้ว` : `บันทึกออเดอร์ #${id} แล้ว`)
+                : `ออเดอร์ #${id} อัปเดตจากจออื่นแล้ว`);
             await refresh({ id, status });
         } catch {
-            notice.textContent = `ยังยืนยันผลออเดอร์ #${id} ไม่ได้ ตรวจสถานะล่าสุดก่อนกดอีกครั้ง`;
+            tell(`ยังยืนยันผลออเดอร์ #${id} ไม่ได้ ตรวจสถานะล่าสุดก่อนกดอีกครั้ง`, 'warning');
             await refresh({ id, status });
         } finally {
+            button.textContent = buttonText;
+            button.removeAttribute('aria-busy');
             saving = false;
             updateControls();
             if (restoreFocus && document.activeElement === document.body) {
-                document.getElementById(`kitchen-${lane}`)?.focus({ preventScroll: true });
+                const focusTarget = button.isConnected && !button.disabled ? button : document.getElementById(`kitchen-${lane}`);
+                if (!board.hidden) focusTarget.focus();
             }
         }
     }
@@ -223,10 +303,10 @@
             }
             soundOn = !soundOn;
             soundButton.setAttribute('aria-pressed', String(soundOn));
-            soundButton.textContent = soundOn ? 'ปิดเสียงแจ้งเตือน' : 'เปิดเสียงแจ้งเตือน';
+            soundButton.textContent = soundOn ? 'เสียงออเดอร์ เปิด' : 'เสียงออเดอร์ ปิด';
             playAlert();
         } catch {
-            notice.textContent = 'เปิดเสียงแจ้งเตือนไม่ได้ กรุณาลองอีกครั้ง';
+            tell('เปิดเสียงแจ้งเตือนไม่ได้ กรุณาลองอีกครั้ง', 'warning');
         } finally {
             soundButton.disabled = false;
         }
@@ -234,19 +314,51 @@
 
     board.addEventListener('click', event => {
         const button = event.target.closest('[data-next-status]');
-        if (button && !button.disabled && !saving) void advance(button);
+        if (!button || button.disabled || saving) return;
+
+        if (button.dataset.nextStatus === 'served') {
+            const ticket = button.closest('[data-order-id]');
+            servingId = ticket.dataset.orderId;
+            const tableName = ticket.querySelector('[data-table-name]').textContent;
+            serveDialog.querySelector('[data-serve-order]').textContent = `${tableName} · ออเดอร์ #${servingId}`;
+            serveDialog.returnValue = '';
+            serveDialog.showModal();
+        } else {
+            void advance(button);
+        }
+    });
+
+    serveDialog.addEventListener('close', () => {
+        const button = tickets.get(servingId)?.node.querySelector('[data-next-status="served"]');
+        servingId = null;
+        if (serveDialog.returnValue === 'served' && button && !button.disabled && !saving) void advance(button);
     });
 
     function refreshWhileVisible() {
         if (!document.hidden && !saving && connection.dataset.state !== 'restricted') void refresh();
     }
 
-    refreshButton.addEventListener('click', () => void refresh());
+    refreshButton.addEventListener('click', async () => {
+        if (refreshButton.hasAttribute('aria-busy')) return;
+        const label = refreshButton.textContent;
+        refreshButton.setAttribute('aria-busy', 'true');
+        refreshButton.textContent = 'กำลังโหลดคิว…';
+        try {
+            await refresh();
+        } finally {
+            refreshButton.textContent = label;
+            refreshButton.removeAttribute('aria-busy');
+        }
+    });
     window.addEventListener('online', refreshWhileVisible);
     window.addEventListener('offline', () => {
         if (connection.dataset.state !== 'restricted') setConnection('offline');
     });
     document.addEventListener('visibilitychange', refreshWhileVisible);
-    window.setInterval(refreshWhileVisible, 4000);
+    window.setInterval(() => {
+        if (!document.hidden) updateWaits();
+        refreshWhileVisible();
+    }, 4000);
+    updateWaits();
     void refresh();
 })();

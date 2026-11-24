@@ -1,0 +1,212 @@
+[
+    {
+        "name": "ส้มตำไทย",
+        "description": "มะละกอดิบ ตำกับมะเขือเทศ ถั่วฝักยาว ถั่วลิสงและกุ้งแห้ง",
+        "category": "ส้มตำ",
+        "price_satang": 6500,
+        "image": "som-tam-thai.webp"
+    },
+    {
+        "name": "ตำปลาร้า",
+        "description": "มะละกอกรอบ ตำกับพริก มะเขือเทศ และน้ำปลาร้า",
+        "category": "ส้มตำ",
+        "price_satang": 6500,
+        "image": "som-tam-pu-pla-ra.webp"
+    },
+    {
+        "name": "ตำปู",
+        "description": "มะละกอดิบตำกับปูเค็ม พริกสด และมะนาว",
+        "category": "ส้มตำ",
+        "price_satang": 7000,
+        "image": "som-tam-crab.webp"
+    },
+    {
+        "name": "ตำไทยไข่เค็ม",
+        "description": "ส้มตำไทยรสเปรี้ยวหวาน ใส่ไข่เค็มและถั่วลิสง",
+        "category": "ส้มตำ",
+        "price_satang": 8500,
+        "image": "som-tam-salted-egg.webp"
+    },
+    {
+        "name": "ตำหมูยอ",
+        "description": "หมูยอหั่นชิ้นปรุงรสตำกับพริกสด มะเขือเทศ และมะนาว",
+        "category": "ส้มตำ",
+        "price_satang": 8500,
+        "image": "som-tam-sausage.webp"
+    },
+    {
+        "name": "ตำมะม่วง",
+        "description": "มะม่วงดิบซอย ตำรสเปรี้ยวเผ็ดกับปลาแห้งทอด",
+        "category": "ส้มตำ",
+        "price_satang": 7900,
+        "image": "som-tam-mango.webp"
+    },
+    {
+        "name": "ลาบหมู",
+        "description": "หมูสับคลุกข้าวคั่ว พริกป่น หอมแดงและมะนาว",
+        "category": "ลาบและยำ",
+        "price_satang": 8900,
+        "image": "larb-moo.webp"
+    },
+    {
+        "name": "ลาบเป็ด",
+        "description": "เนื้อเป็ดสับคลุกข้าวคั่ว พริกป่น หอมแดง และสมุนไพร",
+        "category": "ลาบและยำ",
+        "price_satang": 11900,
+        "image": "larb-duck.webp"
+    },
+    {
+        "name": "น้ำตกหมู",
+        "description": "หมูย่างหั่นชิ้น คลุกข้าวคั่ว พริกป่นและหอมแดง",
+        "category": "ลาบและยำ",
+        "price_satang": 9500,
+        "image": "nam-tok-moo.webp"
+    },
+    {
+        "name": "น้ำตกเนื้อ",
+        "description": "เนื้อย่างหั่นชิ้น คลุกข้าวคั่ว หอมแดง พริกป่น และมะนาว",
+        "category": "ลาบและยำ",
+        "price_satang": 12900,
+        "image": "nam-tok-beef.webp"
+    },
+    {
+        "name": "ยำวุ้นเส้นกุ้ง",
+        "description": "วุ้นเส้นและกุ้งคลุกน้ำยำมะนาว พริกสด และขึ้นฉ่าย",
+        "category": "ลาบและยำ",
+        "price_satang": 10900,
+        "image": "yum-woon-sen.webp"
+    },
+    {
+        "name": "ยำหมูยอ",
+        "description": "หมูยอหั่นชิ้น คลุกพริกสด หอมแดงและน้ำมะนาว",
+        "category": "ลาบและยำ",
+        "price_satang": 8900,
+        "image": "yum-moo-yo.webp"
+    },
+    {
+        "name": "หมูมะนาว",
+        "description": "หมูหั่นชิ้นราดน้ำยำพริก กระเทียม และมะนาว",
+        "category": "ลาบและยำ",
+        "price_satang": 10500,
+        "image": "moo-manao.webp"
+    },
+    {
+        "name": "ไก่ย่าง",
+        "description": "ไก่หมักกระเทียมและเครื่องเทศ ย่างหอม เสิร์ฟกับน้ำจิ้ม",
+        "category": "ย่างและทอด",
+        "price_satang": 10900,
+        "image": "grilled-chicken.webp"
+    },
+    {
+        "name": "คอหมูย่างกระทะร้อน",
+        "description": "คอหมูหมักย่างบนกระทะร้อน เสิร์ฟกับน้ำจิ้มแจ่ว",
+        "category": "ย่างและทอด",
+        "price_satang": 11900,
+        "image": "grilled-pork-neck.webp"
+    },
+    {
+        "name": "เสือร้องไห้",
+        "description": "เนื้อวัวหมักย่าง หั่นชิ้นพอดีคำ เสิร์ฟกับแจ่ว",
+        "category": "ย่างและทอด",
+        "price_satang": 13900,
+        "image": "crying-tiger.webp"
+    },
+    {
+        "name": "ไส้กรอกอีสาน",
+        "description": "ไส้กรอกหมูผสมข้าว รสเปรี้ยว ย่างเสิร์ฟกับขิงและพริก",
+        "category": "ย่างและทอด",
+        "price_satang": 8900,
+        "image": "isan-sausage-plate.webp"
+    },
+    {
+        "name": "ไก่ทอดตะไคร้",
+        "description": "ไก่ทอดกรอบคลุกสมุนไพร หอมตะไคร้ทอด",
+        "category": "ย่างและทอด",
+        "price_satang": 10900,
+        "image": "fried-lemongrass-chicken.webp"
+    },
+    {
+        "name": "หมูแดดเดียว",
+        "description": "หมูหมักตากแดดแล้วทอด เสิร์ฟเป็นชิ้นพอดีคำ",
+        "category": "ย่างและทอด",
+        "price_satang": 10500,
+        "image": "thai-pork-jerky.webp"
+    },
+    {
+        "name": "จิ้มจุ่ม",
+        "description": "ชุดเนื้อ ผักสด และวุ้นเส้น สำหรับลวกในน้ำซุปสมุนไพร",
+        "category": "จิ้มจุ่มและต้ม",
+        "price_satang": 22900,
+        "image": "chim-chum.webp"
+    },
+    {
+        "name": "ต้มแซ่บเนื้อ",
+        "description": "เนื้อต้มกับสมุนไพรอีสาน ปรุงเปรี้ยวเผ็ดด้วยมะนาวและพริก",
+        "category": "จิ้มจุ่มและต้ม",
+        "price_satang": 13900,
+        "image": "tom-saep.webp"
+    },
+    {
+        "name": "ต้มยำกุ้งน้ำข้น",
+        "description": "กุ้งในน้ำต้มยำน้ำข้น รสเปรี้ยวเผ็ด หอมสมุนไพร",
+        "category": "จิ้มจุ่มและต้ม",
+        "price_satang": 14900,
+        "image": "tom-yum-goong.webp"
+    },
+    {
+        "name": "ต้มข่าไก่",
+        "description": "ไก่และเห็ดในน้ำกะทิ หอมข่า ตะไคร้และใบมะกรูด",
+        "category": "จิ้มจุ่มและต้ม",
+        "price_satang": 12900,
+        "image": "tom-kha-kai.webp"
+    },
+    {
+        "name": "ข้าวกะเพราหมูไข่ดาว",
+        "description": "หมูผัดพริกและใบกะเพรา เสิร์ฟกับข้าวสวยและไข่ดาว",
+        "category": "อาหารจานเดียว",
+        "price_satang": 8900,
+        "image": "pad-krapao.webp"
+    },
+    {
+        "name": "ข้าวผัดหมู",
+        "description": "ข้าวผัดกับหมู ไข่ และต้นหอม เสิร์ฟกับแตงกวา",
+        "category": "อาหารจานเดียว",
+        "price_satang": 7500,
+        "image": "pork-fried-rice.webp"
+    },
+    {
+        "name": "ผัดไทยกุ้งสด",
+        "description": "เส้นผัดซอสมะขามกับกุ้ง ไข่ ถั่วงอก และถั่วลิสง",
+        "category": "อาหารจานเดียว",
+        "price_satang": 10500,
+        "image": "pad-thai.webp"
+    },
+    {
+        "name": "ผัดซีอิ๊ว",
+        "description": "เส้นใหญ่ผัดซีอิ๊วกับไข่และคะน้า",
+        "category": "อาหารจานเดียว",
+        "price_satang": 8500,
+        "image": "pad-see-ew.webp"
+    },
+    {
+        "name": "ข้าวเหนียว",
+        "description": "ข้าวเหนียวนึ่ง เสิร์ฟคู่ส้มตำและอาหารย่าง",
+        "category": "ข้าวและเครื่องเคียง",
+        "price_satang": 1500,
+        "image": "sticky-rice-basket.webp"
+    },
+    {
+        "name": "ข้าวเหนียวมะม่วง",
+        "description": "มะม่วงสุกเสิร์ฟกับข้าวเหนียวมูนและน้ำกะทิ",
+        "category": "ของหวานและเครื่องดื่ม",
+        "price_satang": 8900,
+        "image": "mango-sticky-rice.webp"
+    },
+    {
+        "name": "ชาเย็น",
+        "description": "ชาไทยชงนม เสิร์ฟเย็นใส่น้ำแข็ง",
+        "category": "ของหวานและเครื่องดื่ม",
+        "price_satang": 4500,
+        "image": "thai-tea.webp"
+    }
+]

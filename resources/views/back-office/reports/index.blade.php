@@ -1,83 +1,137 @@
 <x-back-office-workspace title="รายงานยอดขาย">
     <x-slot:head>
         <link rel="stylesheet" href="{{ asset('css/back-office-reports.css') }}">
+        <script src="{{ asset('js/back-office-reports.js') }}" defer></script>
     </x-slot:head>
 
-    @php($dates = $period->query())
-    @php($invalidRange = $errors->getBag('reports')->any())
+    @php
+        $dates = $period->query();
+        $dateErrors = $errors->getBag('reports');
+        $fields = ['from' => 'วันที่เริ่มต้น', 'to' => 'วันที่สิ้นสุด'];
+        $today = \Carbon\CarbonImmutable::today($period::TIMEZONE);
+        $lastDate = $today->toDateString();
+        $presets = [
+            'วันนี้' => ['from' => $lastDate, 'to' => $lastDate],
+            '7 วันล่าสุด' => ['from' => $today->subDays(6)->toDateString(), 'to' => $lastDate],
+            'เดือนนี้' => ['from' => $today->startOfMonth()->toDateString(), 'to' => $lastDate],
+        ];
+        $activePreset = $dateErrors->any() ? false : array_search($dates, $presets, true);
+    @endphp
 
     <div class="reports-page">
-        <header class="workspace-heading reports-heading">
-            <div>
-                <h1>รายงานยอดขาย</h1>
-                <p>ดูยอดที่ยืนยันแล้วและเมนูขายดีตามช่วงวันที่</p>
-            </div>
-            @if ($report !== null && ! $invalidRange)
-                <a class="reports-button reports-button--secondary" href="{{ route('back-office.reports.export', $dates) }}">
-                    <x-back-office-icon name="download" /> ดาวน์โหลด CSV
-                </a>
+        <h1>รายงานยอดขาย</h1>
+
+        <section class="reports-panel reports-filters" aria-labelledby="reports-filters-heading" data-reports-filters>
+            <header class="reports-filter-heading">
+                <h2 id="reports-filters-heading">ช่วงวันที่</h2>
+                <p class="reports-note">อิงวันยืนยันชำระตามเวลาไทย (Asia/Bangkok)</p>
+            </header>
+
+            @if ($dateErrors->any())
+                <div class="reports-state reports-state--error" role="alert" tabindex="-1" aria-labelledby="reports-error-heading" data-reports-errors>
+                    <h3 id="reports-error-heading">ตรวจสอบช่วงวันที่อีกครั้ง</h3>
+                    <ul>
+                        @foreach ($fields as $field => $label)
+                            @if ($dateErrors->has($field))
+                                <li><a href="#reports-{{ $field }}">{{ $dateErrors->first($field) }}</a></li>
+                            @endif
+                        @endforeach
+                    </ul>
+                </div>
             @endif
-        </header>
 
-        <form class="workspace-panel reports-panel reports-filter" method="get" action="{{ route('back-office.reports.index') }}">
-            @foreach (['from' => 'วันที่เริ่มต้น', 'to' => 'วันที่สิ้นสุด'] as $field => $label)
-                @php($date = $invalidRange ? old($field) : $dates[$field])
+            <nav class="reports-presets" aria-label="ช่วงวันที่ลัด">
+                @foreach ($presets as $label => $preset)
+                    <a class="reports-preset" href="{{ route('back-office.reports.index', $preset) }}"
+                        @if ($activePreset === $label) aria-current="true" @endif data-reports-preset>
+                        {{ $label }}
+                    </a>
+                @endforeach
+            </nav>
 
-                <div class="reports-field">
-                    <label for="reports-{{ $field }}">{{ $label }}</label>
-                    <input id="reports-{{ $field }}" type="date" name="{{ $field }}" value="{{ is_string($date) ? $date : '' }}"
-                        @error($field, 'reports') aria-invalid="true" aria-describedby="reports-{{ $field }}-error" @enderror>
-                    @error($field, 'reports')
-                        <span class="reports-error" id="reports-{{ $field }}-error">{{ $message }}</span>
-                    @enderror
-                </div>
-            @endforeach
+            <form class="reports-filter" method="get" action="{{ route('back-office.reports.index') }}">
+                @foreach ($fields as $field => $label)
+                    @php($date = $dateErrors->any() ? old($field) : $dates[$field])
 
-            <button type="submit" class="reports-button">ดูรายงาน</button>
-        </form>
+                    <div class="reports-field">
+                        <label for="reports-{{ $field }}">{{ $label }}</label>
+                        <input id="reports-{{ $field }}" type="date" name="{{ $field }}" value="{{ is_string($date) ? $date : '' }}"
+                            @error($field, 'reports') aria-invalid="true" aria-describedby="reports-{{ $field }}-error" @enderror>
+                        @error($field, 'reports')
+                            <p class="reports-error" id="reports-{{ $field }}-error">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endforeach
 
-        @if (! $invalidRange && $report === null)
-            <p class="workspace-panel reports-panel reports-note">ข้อมูลสำหรับรายงานยังไม่พร้อมใช้งาน</p>
-        @elseif (! $invalidRange)
-            <p class="reports-note">
-                <time datetime="{{ $dates['from'] }}">{{ $period->start->locale('th')->isoFormat('D MMM YYYY') }}</time>
-                @if ($dates['from'] !== $dates['to'])
-                    ถึง <time datetime="{{ $dates['to'] }}">{{ $period->end->locale('th')->isoFormat('D MMM YYYY') }}</time>
+                <button type="submit" class="reports-button" data-reports-apply>ดูรายงาน</button>
+            </form>
+            @if (! $dateErrors->any() && $report !== null)
+                <p class="reports-note reports-draft" data-reports-draft hidden>กด “ดูรายงาน” เพื่ออัปเดตยอดและ CSV ตามช่วงวันที่ที่แก้ไข</p>
+            @endif
+            <p class="workspace-visually-hidden" role="status" data-reports-status></p>
+        </section>
+
+        @if (! $dateErrors->any() && $report === null)
+            <section class="reports-panel reports-state" aria-labelledby="reports-unavailable">
+                <h2 id="reports-unavailable">ข้อมูลสำหรับรายงานยังไม่พร้อมใช้งาน</h2>
+                <p class="reports-note">ลองเปิดรายงานอีกครั้งภายหลัง</p>
+            </section>
+        @elseif (! $dateErrors->any())
+            <section class="reports-panel reports-summary" aria-labelledby="reports-summary-heading">
+                <header class="reports-summary-heading">
+                    <div>
+                        <h2 id="reports-summary-heading">สรุปยอดขาย</h2>
+                        <p class="reports-note reports-applied-range" id="reports-applied-range">
+                            <span class="workspace-visually-hidden">ช่วงวันที่ในรายงาน</span>
+                            <time datetime="{{ $dates['from'] }}">{{ $period->start->locale('th')->isoFormat('D MMM YYYY') }}</time>
+                            @if ($dates['from'] !== $dates['to'])
+                                ถึง <time datetime="{{ $dates['to'] }}">{{ $period->end->locale('th')->isoFormat('D MMM YYYY') }}</time>
+                            @endif
+                        </p>
+                    </div>
+                    <a class="reports-button reports-button--secondary" href="{{ route('back-office.reports.export', $dates) }}"
+                        aria-describedby="reports-applied-range">
+                        <x-back-office-icon name="download" /> ดาวน์โหลด CSV
+                    </a>
+                </header>
+
+                <dl class="reports-metrics">
+                    <div>
+                        <dt>ยอดขายสุทธิ</dt>
+                        <dd class="reports-sales">{{ $report->netBaht(groupThousands: true) }} <span>บาท</span></dd>
+                    </div>
+                    <div>
+                        <dt>รอบที่ยืนยันชำระ</dt>
+                        <dd class="reports-sessions">{{ number_format($report->confirmedSessions) }} <span>รอบโต๊ะ</span></dd>
+                    </div>
+                </dl>
+                <p class="reports-note reports-sales-definition">ยอดสุทธิรวมหลังหักส่วนลดของรอบที่ยืนยันชำระแล้ว</p>
+
+                @if ($report->confirmedSessions === 0)
+                    <p class="reports-state reports-state--inline">
+                        <x-back-office-icon name="info" />
+                        <span>ไม่มีรอบที่ยืนยันชำระในช่วงวันที่เลือก ลองเลือกช่วงอื่นด้านบน</span>
+                    </p>
                 @endif
-                · อ้างอิงเวลายืนยันชำระตามเวลาไทย (Asia/Bangkok)
-            </p>
-
-            <section class="reports-metrics" aria-label="สรุปยอดขาย">
-                <div class="workspace-panel reports-panel">
-                    <h2><x-back-office-icon name="wallet" /> ยอดขายสุทธิ</h2>
-                    <p class="reports-value">{{ $report->netBaht(groupThousands: true) }} <span>บาท</span></p>
-                    <p class="reports-note">รวมยอดหลังหักส่วนลดจากรายการที่ยืนยันชำระแล้ว</p>
-                </div>
-                <div class="workspace-panel reports-panel">
-                    <h2><x-back-office-icon name="receipt" /> รอบที่ยืนยันชำระ</h2>
-                    <p class="reports-value">{{ number_format($report->confirmedSessions) }} <span>รอบโต๊ะ</span></p>
-                </div>
             </section>
 
-            @if ($report->confirmedSessions === 0)
-                <p class="reports-note">ไม่มีรอบที่ยืนยันชำระในช่วงวันที่เลือก</p>
-            @endif
-
-            <section class="workspace-panel reports-panel" aria-labelledby="reports-popular">
-                <h2 id="reports-popular">เมนูขายดี</h2>
-                <p class="reports-note" id="reports-ranking">
-                    {{ $report::RANKING_DESCRIPTION }}
-                </p>
+            <section class="reports-panel reports-ranking" aria-labelledby="reports-popular">
+                <header class="reports-ranking-heading">
+                    <h2 id="reports-popular">เมนูขายดี</h2>
+                    <p class="reports-note" id="reports-ranking-description">{{ $report::RANKING_DESCRIPTION }}</p>
+                </header>
 
                 @if ($report->menuItems === [])
-                    <p class="reports-empty">ไม่มีรายการเมนูในช่วงวันที่เลือก</p>
+                    <p class="reports-state reports-state--inline">ไม่มีรายการเมนูในช่วงวันที่เลือก</p>
                 @else
-                    <table class="workspace-data-table reports-table" aria-labelledby="reports-popular" aria-describedby="reports-ranking">
+                    @php($highestQuantity = max(1, $report->menuItems[0]['quantity']))
+
+                    <table class="reports-table" aria-labelledby="reports-popular" aria-describedby="reports-ranking-description">
                         <thead>
                             <tr>
                                 <th scope="col">อันดับ</th>
                                 <th scope="col">เมนู</th>
-                                <th scope="col" class="workspace-number">จำนวนที่ขาย</th>
+                                <th scope="col">จำนวนที่ขาย <span>(หน่วย)</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -85,7 +139,10 @@
                                 <tr>
                                     <td>{{ $index + 1 }}</td>
                                     <th scope="row">{{ $item['name'] }}</th>
-                                    <td class="workspace-number">{{ number_format($item['quantity']) }}</td>
+                                    <td>
+                                        {{ number_format($item['quantity']) }}
+                                        <span class="reports-rank-bar" style="--reports-rank-width: {{ 100 * $item['quantity'] / $highestQuantity }}%" aria-hidden="true"></span>
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>

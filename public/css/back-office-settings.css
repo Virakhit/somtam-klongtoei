@@ -1,26 +1,183 @@
-.shop-settings-panel, .shop-settings-notice { max-width: 42rem; }
-.shop-settings-panel { padding: clamp(16px, 3vw, 24px); }
-.shop-settings-panel .workspace-panel__header { margin-bottom: 16px; }
-.shop-settings-form, .shop-settings-field { display: grid; }
-.shop-settings-form { gap: 16px; }
-.shop-settings-field { gap: 5px; }
-.shop-settings-field label { font-size: .9rem; font-weight: 700; }
-.shop-settings-field label span { color: var(--workspace-muted); font-weight: 400; }
-
-.shop-settings-field :is(input, textarea) {
-    width: 100%;
-    min-height: 44px;
-    padding: 8px 11px;
-    border: 1px solid var(--workspace-line);
-    border-radius: 8px;
-    background: var(--surface);
-    color: var(--workspace-ink);
-    font: inherit;
+.shop-settings {
+    --settings-secondary: var(--color-secondary, var(--green));
+    --settings-secondary-hover: var(--color-secondary-hover, var(--green-dark));
+    --settings-ink: var(--color-ink, var(--ink));
+    --settings-muted: var(--color-ink-muted, var(--muted));
+    --settings-accent: var(--color-accent, var(--yellow));
+    --settings-surface: var(--color-surface, var(--surface));
+    --settings-paper: var(--color-surface-muted, var(--paper));
+    --settings-divider: var(--color-divider, var(--line));
+    --settings-success: var(--color-success-ink, var(--green-dark));
+    --settings-success-surface: var(--color-success-surface, var(--green-light));
+    --settings-control-radius: var(--radius-control, 12px);
+    --settings-panel-radius: var(--radius-card, 16px);
+    --settings-panel-padding: 16px;
+    min-width: 0;
+    width: min(100%, 72rem);
+    margin-inline: auto;
+    display: grid;
+    gap: 24px;
+    color: var(--settings-ink);
 }
 
+.shop-settings ::selection { background: var(--settings-success-surface); color: var(--settings-success); }
+.shop-settings .workspace-heading p { max-width: 65ch; }
+.shop-settings-grid, .shop-settings-reference {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    align-content: start;
+    gap: 16px;
+}
+
+.shop-settings-panel {
+    min-width: 0;
+    background: var(--settings-surface);
+    border: 1px solid var(--settings-divider);
+    border-radius: var(--settings-panel-radius);
+}
+
+.shop-settings-section { padding: var(--settings-panel-padding); }
+.shop-settings :is(.shop-settings-section, .shop-settings-feedback) h2 {
+    font-size: var(--text-menu-heading, 20px);
+    line-height: 1.4;
+}
+
+.shop-settings-section > p { margin-top: 4px; color: var(--settings-muted); }
+.shop-settings-section + .shop-settings-section { border-top: 1px solid var(--settings-divider); }
+.shop-settings-section > .shop-settings-field, .shop-settings-contact { margin-top: 16px; }
+.shop-settings-contact { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.shop-settings-field label span { margin-inline-start: 3px; color: var(--settings-muted); font-size: 14px; font-weight: 400; }
+.shop-settings-field :is(input, textarea) { caret-color: var(--settings-secondary); }
 .shop-settings-field textarea { resize: vertical; }
-.shop-settings-field [aria-invalid="true"] { border-color: var(--error); }
-.shop-settings-error { color: var(--error); font-size: .86rem; }
-.shop-settings-save { border: 1px solid var(--green); background: var(--green); color: white; padding-inline: 16px; }
-.shop-settings-save:hover { border-color: var(--green-dark); background: var(--green-dark); }
-.shop-settings-notice { padding: 10px 14px; border-radius: 8px; background: var(--green-light); color: var(--green-dark); }
+.shop-settings-field .workspace-field__error { font-weight: 600; }
+
+.shop-settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 12px var(--settings-panel-padding);
+    border-top: 1px solid var(--settings-divider);
+}
+
+.shop-settings-state { font-size: 14px; font-weight: 600; }
+.shop-settings-state:not(:empty)::before {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-inline-end: 8px;
+    border-radius: 100%;
+    background: var(--settings-accent);
+    vertical-align: .08em;
+    content: "";
+}
+
+.shop-settings-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-inline-start: auto;
+}
+
+.shop-settings :is(.workspace-button, .shop-settings-payment-link, .shop-settings-payment-image summary, .shop-settings-feedback a) {
+    min-height: 44px;
+    min-width: 44px;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.shop-settings .shop-settings-buttons > .workspace-button { text-align: center; }
+.shop-settings .shop-settings-buttons > .shop-settings-save { min-width: 9.25rem; }
+.shop-settings .shop-settings-save:disabled { cursor: progress; }
+
+.shop-settings-preview {
+    margin-top: 12px;
+    padding: 14px;
+    background: var(--settings-paper);
+    border-radius: var(--settings-control-radius);
+}
+
+.shop-settings-preview-brand { display: flex; align-items: center; gap: 12px; }
+.shop-settings-preview-brand img { flex: none; border-radius: 8px; object-fit: contain; }
+.shop-settings-preview-brand strong { min-width: 0; font-size: 16px; overflow-wrap: anywhere; }
+.shop-settings-preview-empty, .shop-settings-preview-contacts {
+    margin: 12px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--settings-divider);
+}
+
+.shop-settings-preview-empty { color: var(--settings-muted); }
+.shop-settings-preview-contacts { display: grid; gap: 10px; }
+.shop-settings-preview-contacts dt { color: var(--settings-muted); font-size: 14px; }
+.shop-settings-preview-contacts dd { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.shop-settings-payment-list { margin: 8px 0 0; }
+.shop-settings-payment-list > div { padding-block: 10px; border-bottom: 1px solid var(--settings-divider); }
+.shop-settings-payment-list dt { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.shop-settings-payment-list dt svg { color: var(--settings-secondary); width: 18px; height: 18px; }
+.shop-settings-payment-list dd { margin: 2px 0 0 26px; color: var(--settings-muted); }
+.shop-settings-payment-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; }
+.shop-settings-payment-image summary { padding-block: 10px; }
+.shop-settings-payment-image img { display: block; max-width: 100%; object-fit: contain; }
+
+.shop-settings :is(.shop-settings-payment-link, .shop-settings-payment-image summary) {
+    color: var(--settings-secondary);
+    font-weight: 700;
+    text-underline-offset: .2em;
+}
+
+.shop-settings :is(.shop-settings-payment-link, .shop-settings-payment-image summary):hover { color: var(--settings-secondary-hover); }
+.shop-settings .shop-settings-feedback { padding: 12px var(--settings-panel-padding); border: 1px solid; }
+.shop-settings-feedback--success {
+    display: flex;
+    align-items: start;
+    gap: 10px;
+    border-color: var(--settings-secondary);
+    background: var(--settings-success-surface);
+    color: var(--settings-success);
+}
+
+.shop-settings-feedback--success svg { margin-top: 2px; }
+.shop-settings-feedback--success strong { display: block; }
+.shop-settings .shop-settings-feedback--error { border-color: var(--workspace-red-hover); }
+.shop-settings-feedback ul { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 4px; }
+.shop-settings-feedback a { display: inline-flex; align-items: center; padding-block: 4px; text-underline-offset: .2em; }
+
+@media (min-height: 480px) {
+    html:has(.shop-settings) { scroll-padding-block-end: calc(124px + env(safe-area-inset-bottom, 0px)); }
+
+    .shop-settings-actions {
+        position: sticky;
+        inset-block-end: 0;
+        z-index: 1;
+        padding-block-end: max(12px, env(safe-area-inset-bottom, 0px));
+        border-end-start-radius: inherit;
+        border-end-end-radius: inherit;
+        background: var(--settings-surface);
+    }
+}
+
+@media (max-width: 440px) {
+    .shop-settings-state:empty { position: absolute; }
+
+    .shop-settings-buttons {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        flex-basis: 100%;
+    }
+
+    .shop-settings .shop-settings-buttons > .shop-settings-save { min-width: 44px; }
+}
+
+@media (min-width: 768px) {
+    .shop-settings { --settings-panel-padding: 24px; }
+}
+
+@media (min-width: 1120px) {
+    .shop-settings-grid { grid-template-columns: minmax(0, 1.7fr) minmax(16rem, 1fr); gap: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .shop-settings .shop-settings-buttons > .workspace-button { transition: none; }
+}
