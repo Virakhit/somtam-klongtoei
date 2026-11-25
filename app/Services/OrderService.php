@@ -36,11 +36,18 @@ class OrderService
         return $this->place($session->id, OrderSource::Qr, null, $input, GuestOrderOwnership::hashFor($session));
     }
 
+    /** @return array{order: Order, replayed: bool} */
+    public function placeForPickup(string $ownerHash, array $input): array
+    {
+        return $this->place(null, OrderSource::Pickup, null, $input, $ownerHash);
+    }
+
     public function advance(Order $order, OrderStatus $target, ?User $actor = null): bool
     {
         return DB::transaction(function () use ($order, $target, $actor): bool {
             $this->lockOpenSession($order->table_session_id);
             $current = Order::query()->lockForUpdate()->findOrFail($order->id);
+            abort_if($current->isPickup() && $target === OrderStatus::Served, 409, 'กรุณาบันทึกรับชำระจากหน้าส่งมอบออเดอร์กลับบ้าน');
 
             if ($current->status === $target) {
                 return false;
@@ -87,7 +94,7 @@ class OrderService
     }
 
     /** @return array{order: Order, replayed: bool} */
-    private function place(int $sessionId, OrderSource $source, ?int $userId, array $input, ?string $guestOwnerHash = null): array
+    private function place(?int $sessionId, OrderSource $source, ?int $userId, array $input, ?string $guestOwnerHash = null): array
     {
         $validated = Validator::make($input, [
             'request_id' => ['required', 'uuid'],
@@ -119,7 +126,11 @@ class OrderService
         $requestHash = hash('sha256', json_encode([$source->value, $userId, $lines], JSON_THROW_ON_ERROR));
 
         return DB::transaction(function () use ($sessionId, $source, $userId, $lines, $requestId, $requestHash, $guestOwnerHash): array {
-            $this->lockOpenSession($sessionId);
+            $isPickup = $source === OrderSource::Pickup;
+            $sessionId ??= $this->pickupSessionId($requestId);
+            $session = $this->lockSession($sessionId);
+            abort_unless($session->isPickup() === $isPickup, 404);
+            abort_if(! $isPickup && $session->closed_at !== null, 409, 'รอบโต๊ะนี้ปิดแล้ว');
             $existing = Order::query()->where('table_session_id', $sessionId)->where('request_id', $requestId)->first();
 
             if ($existing !== null) {
@@ -131,6 +142,7 @@ class OrderService
 
                 return ['order' => $existing, 'replayed' => true];
             }
+            abort_if($session->closed_at !== null, 409, 'ออเดอร์นี้ปิดแล้ว');
 
             $snapshots = array_map(function (array $line): array {
                 $options = $line['selected_options'];
@@ -158,14 +170,32 @@ class OrderService
         }, 5);
     }
 
+    private function pickupSessionId(string $requestId): int
+    {
+        $now = now();
+        DB::table('table_sessions')->insertOrIgnore([
+            'pickup_request_id' => $requestId,
+            'opened_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return TableSession::query()->forPickup()->where('pickup_request_id', $requestId)->sole()->id;
+    }
+
     private function lockOpenSession(int $sessionId): void
+    {
+        $session = $this->lockSession($sessionId);
+        abort_if($session->closed_at !== null, 409, $session->isPickup() ? 'ออเดอร์นี้ปิดแล้ว' : 'รอบโต๊ะนี้ปิดแล้ว');
+    }
+
+    private function lockSession(int $sessionId): TableSession
     {
         if (DB::getDriverName() === 'sqlite') {
             // SQLite serializes writers and ignores SELECT FOR UPDATE.
             DB::table('table_sessions')->where('id', $sessionId)->update(['id' => DB::raw('id')]);
         }
 
-        $session = TableSession::query()->lockForUpdate()->findOrFail($sessionId);
-        abort_if($session->closed_at !== null, 409, 'รอบโต๊ะนี้ปิดแล้ว');
+        return TableSession::query()->lockForUpdate()->findOrFail($sessionId);
     }
 }

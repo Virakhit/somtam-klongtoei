@@ -41,6 +41,16 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function isPickup(): bool
+    {
+        return $this->source === OrderSource::Pickup;
+    }
+
+    public function pickupNumber(): string
+    {
+        return 'GB-'.str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
+    }
+
     #[Scope]
     protected function billable(Builder $query): void
     {

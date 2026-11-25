@@ -52,7 +52,7 @@ class TableSessionService
             return null;
         }
 
-        return TableSession::query()->when($openOnly, fn ($query) => $query->open())
+        return TableSession::query()->forTables()->when($openOnly, fn ($query) => $query->open())
             ->with('table')
             ->where('qr_token_hash', hash('sha256', $token))
             ->first();

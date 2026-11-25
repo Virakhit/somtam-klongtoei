@@ -33,4 +33,13 @@ enum OrderStatus: string
             self::Served, self::Cancelled => null,
         };
     }
+
+    public function pickupLabel(): string
+    {
+        return match ($this) {
+            self::Ready => 'พร้อมรับที่ร้าน',
+            self::Served => 'รับอาหารแล้ว',
+            default => $this->label(),
+        };
+    }
 }
