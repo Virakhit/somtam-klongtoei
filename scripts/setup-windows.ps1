@@ -182,14 +182,11 @@ function Start-Shop([string] $Php, [switch] $QuickTunnel) {
             return
         }
 
-        $startArguments = @{
-            FilePath = $Php
-            ArgumentList = ('-S 127.0.0.1:8000 "{0}"' -f $router)
-            WorkingDirectory = $publicDirectory
-            WindowStyle = 'Hidden'
-            PassThru = $true
-        }
-        $server = Start-Process @startArguments
+        # Share the launcher's console so closing it also stops PHP.
+        $startInfo = [Diagnostics.ProcessStartInfo]::new($Php, ('-S 127.0.0.1:8000 "{0}"' -f $router))
+        $startInfo.WorkingDirectory = $publicDirectory
+        $startInfo.UseShellExecute = $false
+        $server = [Diagnostics.Process]::Start($startInfo)
 
         $listener = @{ LocalAddress = '127.0.0.1'; LocalPort = 8000; State = 'Listen'; OwningProcess = $server.Id }
         $ready = $false
