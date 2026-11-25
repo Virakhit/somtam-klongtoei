@@ -4,7 +4,7 @@
     @php
         $failedItemId = $errors->any() ? filter_var(old('_review_item'), FILTER_VALIDATE_INT) : false;
         $failedItemVisible = $failedItemId && $orders->getCollection()->contains(
-            fn ($order) => $order->tableSession->closed_at !== null
+            fn ($order) => $order->tableSession->isWithinClosedRoundWindow()
                 && $order->items->contains(fn ($item) => $item->id === $failedItemId && ! $item->review)
         );
     @endphp
@@ -12,8 +12,18 @@
     @include('customer.partials.heading', [
         'icon' => 'receipt',
         'heading' => 'ออเดอร์ของฉัน',
-        'description' => 'ดูสถานะออเดอร์ที่ผูกกับบัญชี และรีวิวอาหารหลังปิดรอบโต๊ะ',
+        'description' => 'ดูออเดอร์ที่เก็บไว้ในบัญชี และรีวิวอาหารภายใน 24 ชั่วโมงหลังปิดรอบโต๊ะ',
     ])
+
+    @if ($roundFilter)
+        <div class="customer-order-filter">
+            <p>ออเดอร์ของรอบโต๊ะที่เลือก</p>
+            <a class="customer-link" href="{{ route('customer.orders.index') }}">ดูออเดอร์ทั้งหมด</a>
+        </div>
+    @endif
+    @if (session('review_notice'))
+        <p class="customer-feedback" role="status" tabindex="-1" data-customer-success>{{ session('review_notice') }}</p>
+    @endif
 
     @include('customer.partials.feedback', [
         'errorTitle' => 'ส่งรีวิวไม่สำเร็จ',
@@ -22,12 +32,17 @@
 
     <div class="customer-order-list">
         @forelse ($orders as $order)
-            @php($roundIsClosed = $order->tableSession->closed_at !== null)
+            @php
+                $roundIsClosed = $order->tableSession->closed_at !== null;
+                $reviewOpen = $order->tableSession->isWithinClosedRoundWindow();
+            @endphp
             <article class="customer-panel customer-order" aria-labelledby="order-title-{{ $order->id }}">
                 @include('customer.partials.order-heading', ['roundIsClosed' => $roundIsClosed, 'showTotal' => true])
 
-                @if ($roundIsClosed)
-                    <p class="customer-order__review-info customer-order__review-info--closed"><x-back-office-icon name="table" /> ปิดรอบโต๊ะแล้ว</p>
+                @if ($reviewOpen)
+                    <p class="customer-order__review-info"><x-back-office-icon name="star" /> <span>รีวิวได้ถึง @include('customer.partials.review-deadline', ['deadline' => $order->tableSession->closedRoundDeadline()])</span></p>
+                @elseif ($roundIsClosed)
+                    <p class="customer-order__review-info customer-order__review-info--closed"><x-back-office-icon name="info" /> หมดเวลารีวิวแล้ว</p>
                 @else
                     <p class="customer-order__review-info"><x-back-office-icon name="info" /> เขียนรีวิวได้หลังปิดรอบโต๊ะ</p>
                 @endif
@@ -43,7 +58,7 @@
                                         <p>{{ $item->review->comment }}</p>
                                     @endif
                                 </div>
-                            @elseif ($roundIsClosed)
+                            @elseif ($reviewOpen)
                                 @include('customer.partials.review-form')
                             @endif
                         </li>
@@ -53,8 +68,8 @@
         @empty
             <section class="customer-panel customer-empty" aria-labelledby="customer-empty-title">
                 <x-back-office-icon name="receipt" />
-                <h2 id="customer-empty-title">ยังไม่มีออเดอร์ที่ผูกกับบัญชีนี้</h2>
-                <p>เปิดประวัติออเดอร์จากเมนู QR ของโต๊ะ แล้วเลือก <strong>ผูกออเดอร์นี้กับบัญชี</strong> ก่อนปิดรอบโต๊ะ</p>
+                <h2 id="customer-empty-title">{{ $roundFilter ? 'ยังไม่มีออเดอร์ของรอบนี้ในบัญชี' : 'ยังไม่มีออเดอร์ที่ผูกกับบัญชีนี้' }}</h2>
+                <p>เปิดลิงก์ QR จากเบราว์เซอร์ที่ใช้สั่งอาหารเพื่อเก็บออเดอร์ ภายใน 24 ชั่วโมงหลังปิดรอบโต๊ะ</p>
             </section>
         @endforelse
     </div>

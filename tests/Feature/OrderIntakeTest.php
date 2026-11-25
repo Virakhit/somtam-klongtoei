@@ -180,7 +180,9 @@ class OrderIntakeTest extends TestCase
         $newRound = app(TableSessionService::class)->open($session->table);
         $this->postJson($qrUrl, $this->payload($item))->assertNotFound();
         $this->postJson($qrUrl, $input)->assertNotFound();
-        $this->get(route('ordering.orders.create', $session->qr_token))->assertNotFound();
+        $thanks = route('ordering.orders.thanks', $session->qr_token);
+        $this->get(route('ordering.orders.create', $session->qr_token))->assertRedirect($thanks);
+        $this->get($thanks)->assertOk()->assertDontSee($newRound->qr_token);
 
         $this->actingAs($admin)->postJson(route('back-office.orders.store', $session), $this->payload($item))->assertConflict();
         $this->patchJson(route('back-office.orders.cancel', $id))->assertConflict();

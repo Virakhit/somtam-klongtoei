@@ -1,10 +1,6 @@
 @use('App\Enums\PaymentMethod')
 @use('App\Services\Payments\CheckoutQuote')
 
-@php
-    $shownPayment = request()->filled('session') ? $recentPayments->firstWhere('table_session_id', request()->integer('session')) : null;
-@endphp
-
 <x-back-office-workspace title="คิดเงินประจำโต๊ะ" body-class="payment-staff-page">
     <x-slot:head>
         <link rel="stylesheet" href="{{ asset('css/back-office-payments.css') }}">
@@ -115,7 +111,7 @@
                                 <div><dt>เงินสดที่รับ</dt><dd>{{ CheckoutQuote::baht($shownPayment->cash_received_satang) }} บาท</dd></div>
                                 <div><dt>เงินทอน</dt><dd>{{ CheckoutQuote::baht($shownPayment->cash_received_satang - $shownPayment->net_satang) }} บาท</dd></div>
                             @endif
-                            <div><dt>ผู้ยืนยัน</dt><dd>{{ $shownPayment->confirmer->name }}</dd></div>
+                            <div><dt>ผู้คิดเงิน</dt><dd class="payment-person">{{ $shownPayment->confirmer?->backOfficeDisplayName() ?? 'ไม่พบชื่อผู้คิดเงิน' }}</dd></div>
                             <div>
                                 <dt>เวลายืนยัน</dt>
                                 <dd><time datetime="{{ $shownPayment->confirmed_at->toIso8601String() }}">{{ $shownPayment->confirmed_at->tz('Asia/Bangkok')->format('d/m/Y H:i') }}</time></dd>

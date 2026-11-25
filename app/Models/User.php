@@ -42,6 +42,14 @@ class User extends Authenticatable
         return $this->back_office_suspended_at !== null;
     }
 
+    public function backOfficeDisplayName(): ?string
+    {
+        $name = trim((string) $this->name);
+        $username = trim((string) $this->username);
+
+        return $name !== '' ? $name : ($username !== '' ? $username : null);
+    }
+
     #[Scope]
     protected function whereLoginEmail(Builder $query, string $email): Builder
     {

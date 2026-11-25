@@ -1,6 +1,9 @@
 @use('App\Enums\PaymentMethod')
 
-@php($cash = $method === PaymentMethod::Cash)
+@php
+    $cash = $method === PaymentMethod::Cash;
+    $cashierName = auth()->user()->backOfficeDisplayName() ?? 'ไม่พบชื่อบัญชี';
+@endphp
 
 <section class="payment-panel payment-tender" aria-labelledby="payment-method-heading">
     <header class="payment-section-title">
@@ -8,6 +11,7 @@
         <div>
             <h2 id="payment-method-heading">รับชำระเงิน</h2>
             <p class="payment-muted">เลือกวิธีชำระและกรอกยอดที่รับ</p>
+            <p class="payment-person">บัญชีที่จะยืนยัน <strong>{{ $cashierName }}</strong></p>
         </div>
     </header>
     <nav class="payment-methods" aria-label="วิธีชำระเงิน">
@@ -85,6 +89,7 @@
         <p id="payment-review-note" class="payment-muted">เมื่อยืนยัน ระบบจะบันทึกการชำระและปิดรอบนี้</p>
         <dl class="payment-amounts">
             <div><dt>รอบโต๊ะ</dt><dd>{{ $selected->table->name }} · #{{ $selected->id }}</dd></div>
+            <div><dt>บัญชีที่จะยืนยัน</dt><dd class="payment-person">{{ $cashierName }}</dd></div>
             <div><dt>วิธีชำระ</dt><dd>{{ $cash ? 'เงินสด' : 'โอน QR' }}</dd></div>
             <div><dt>ยอดสุทธิ</dt><dd>{{ $quote::baht($quote->netSatang()) }} บาท</dd></div>
             <div><dt>{{ $cash ? 'เงินสดที่รับ' : 'ยอดโอนที่ตรวจแล้ว' }}</dt><dd data-review-received></dd></div>

@@ -12,13 +12,15 @@
         </span>
         <div>
             <strong>ออเดอร์ #{{ $selection['order'] }} รอยืนยัน</strong>
-            <p>{{ $nextStep }} ตรวจรายการและยืนยันก่อนปิดรอบโต๊ะ</p>
+            <p>{{ $nextStep }} ตรวจรายการและยืนยันเพื่อเก็บออเดอร์นี้ เก็บได้ภายใน 24 ชั่วโมงหลังปิดรอบโต๊ะ</p>
         </div>
     </div>
     <nav class="customer-auth__choices" aria-label="เลือกวิธีเข้าใช้บัญชี">
         <a href="{{ route('customer.register') }}" @if (request()->routeIs('customer.register')) aria-current="page" @endif>สมัครสมาชิก</a>
         <a href="{{ route('customer.login') }}" @if (request()->routeIs('customer.login')) aria-current="page" @endif>เข้าสู่ระบบ</a>
     </nav>
+@elseif (session(App\Services\Reviews\OrderClaim::REVIEW_ROUND_SESSION))
+    <p class="customer-claim-note">หลังเข้าสู่ระบบ คุณจะไปยังออเดอร์ของรอบโต๊ะที่เลือก</p>
 @elseif ($menuToken = session('customer_qr_menu.token'))
     <a class="customer-link customer-auth__return" href="{{ route('ordering.orders.create', $menuToken, absolute: false) }}">กลับไปสั่งอาหาร</a>
 @endif

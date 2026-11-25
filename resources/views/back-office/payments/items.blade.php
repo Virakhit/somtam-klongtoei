@@ -7,7 +7,10 @@
     @foreach ($orders as $order)
         <section class="payment-item-order" aria-labelledby="payment-order-{{ $order->id }}">
             <header class="payment-items-heading payment-item-order-heading">
-                <h3 id="payment-order-{{ $order->id }}">ออเดอร์ #{{ $order->id }}</h3>
+                <div class="payment-person">
+                    <h3 id="payment-order-{{ $order->id }}">ออเดอร์ #{{ $order->id }}</h3>
+                    <p class="payment-muted payment-order-recorder">@include('back-office.orders.recorder')</p>
+                </div>
                 <span class="payment-state {{ $order->status === OrderStatus::Served ? 'payment-state--served' : 'payment-state--waiting' }}">
                     <x-back-office-icon :name="$order->status === OrderStatus::Served ? 'check' : 'clock'" />
                     {{ $order->status->label() }}

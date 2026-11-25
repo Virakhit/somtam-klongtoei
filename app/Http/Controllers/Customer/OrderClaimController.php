@@ -16,7 +16,7 @@ class OrderClaimController extends Controller
     {
         $member = $request->user();
         abort_if($member && ! $member->can('access-customer-account'), 403);
-        $round = $sessions->resolveToken($token);
+        $round = $sessions->resolveRoundForReview($token);
         throw_if($round === null, new OrderClaimUnavailable(404, 'รอบโต๊ะนี้ปิดแล้ว หรือ QR ใช้งานไม่ได้'));
 
         return $claim->select($round, $order, $member);
@@ -29,9 +29,10 @@ class OrderClaimController extends Controller
 
     public function confirm(Request $request, int $order, OrderClaim $claim): RedirectResponse
     {
-        $claim->confirm($order, $request->user());
+        $saved = $claim->confirm($order, $request->user());
 
-        return to_route('customer.orders.index')->with('status', 'ผูกออเดอร์กับบัญชีแล้ว');
+        return to_route('customer.orders.index', $saved->tableSession->closed_at !== null ? ['round' => $saved->table_session_id] : [])
+            ->with('status', 'ผูกออเดอร์กับบัญชีแล้ว');
     }
 
     public function cancel(Request $request): RedirectResponse

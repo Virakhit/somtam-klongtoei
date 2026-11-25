@@ -1,0 +1,44 @@
+.customer-account .round-receipt { display: grid; gap: 12px; max-inline-size: 43rem; margin-inline: auto; }
+.customer-account .round-receipt__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.customer-account .round-receipt [hidden] { display: none !important; }
+.customer-account .round-receipt__actions button:disabled { background: var(--customer-divider); color: var(--customer-muted); cursor: wait; }
+.customer-account .round-receipt__status { color: var(--customer-green-dark); }
+.customer-account .round-receipt__status[data-error] { color: var(--customer-error); }
+.customer-account .round-receipt__result { padding: 12px; border-radius: var(--customer-radius); background: var(--customer-green-light); }
+.customer-account .round-receipt__result ul { display: grid; gap: 8px; padding: 0; list-style: none; }
+.customer-account .round-receipt__result li { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.customer-account .round-receipt__paper { border: 1px solid var(--customer-divider); border-radius: var(--customer-panel-radius); background: var(--customer-surface); }
+.customer-account .round-receipt__brand { display: flex; align-items: center; gap: 10px; padding: 14px; border-start-start-radius: calc(var(--customer-panel-radius) - 1px); border-start-end-radius: calc(var(--customer-panel-radius) - 1px); background: var(--customer-green-dark); color: var(--customer-surface); overflow-wrap: anywhere; }
+.customer-account .round-receipt__brand img { flex: none; padding: 3px; border-radius: var(--customer-radius); background: var(--customer-surface); }
+.customer-account .round-receipt__brand p { font-weight: 650; }
+.customer-account .round-receipt__brand h1 { margin-block-start: 3px; font-size: var(--text-menu-heading, 1.25rem); }
+.customer-account .round-receipt__body { display: grid; gap: 16px; padding: 12px; }
+.customer-account .round-receipt__paid { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 8px 12px; border-radius: var(--customer-radius); background: var(--customer-green-light); color: var(--customer-green-dark); }
+.customer-account .round-receipt__paid strong:last-child { font-size: var(--text-menu-heading, 1.25rem); }
+.customer-account .round-receipt__facts,
+.customer-account .round-receipt__totals { display: grid; gap: 5px; margin: 0; }
+.customer-account .round-receipt__facts > div,
+.customer-account .round-receipt__totals > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.customer-account .round-receipt__facts dt { flex: none; color: var(--customer-muted); }
+.customer-account .round-receipt dd { min-inline-size: 0; margin: 0; text-align: end; overflow-wrap: anywhere; }
+.customer-account .round-receipt__items { width: 100%; border-spacing: 0; }
+.customer-account .round-receipt__items caption { margin-block-end: 5px; font-weight: 800; text-align: start; }
+.customer-account .round-receipt__items th { padding-block-end: 5px; color: var(--customer-muted); font-size: var(--text-menu-label, .875rem); }
+.customer-account .round-receipt__items :is(th, td) { text-align: start; vertical-align: top; }
+.customer-account .round-receipt__items :is(th, td):not(:first-child) { padding-inline-start: 7px; text-align: end; white-space: nowrap; }
+.customer-account .round-receipt__items td { padding-block: 8px; border-block-start: 1px solid var(--customer-divider); overflow-wrap: anywhere; }
+.customer-account .round-receipt__options { padding-inline-start: 14px; color: var(--customer-muted); font-size: var(--text-menu-label, .875rem); list-style: disc; }
+.customer-account .round-receipt__totals { padding-block-start: 9px; border-block-start: 1px dashed var(--customer-muted); }
+.customer-account .round-receipt__net { font-size: var(--text-menu-heading, 1.25rem); font-weight: 800; color: var(--customer-green-dark); }
+.customer-account .round-receipt :is(time, dd, td, .round-receipt__paid) { font-variant-numeric: tabular-nums; }
+
+@media (min-width: 661px) {
+    .customer-account .round-receipt__brand, .customer-account .round-receipt__body { padding: 20px 24px; }
+}
+
+@media print {
+    .customer-account:has(.round-receipt) :is(.customer-masthead, .customer-skip, .round-receipt__actions, .round-receipt__status, .round-receipt__result) { display: none !important; }
+    .customer-account:has(.round-receipt) .customer-main { width: 100%; padding: 0; }
+    .customer-account .round-receipt tr { break-inside: avoid; }
+    .customer-account .round-receipt__brand { print-color-adjust: exact; }
+}

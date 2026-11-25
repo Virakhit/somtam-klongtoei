@@ -38,11 +38,21 @@ class TableSessionService
 
     public function resolveToken(string $token): ?TableSession
     {
+        return $this->findByToken($token, openOnly: true);
+    }
+
+    public function resolveRoundForReview(string $token): ?TableSession
+    {
+        return $this->findByToken($token, openOnly: false);
+    }
+
+    private function findByToken(string $token, bool $openOnly): ?TableSession
+    {
         if (! preg_match('/\A[0-9a-f]{64}\z/', $token)) {
             return null;
         }
 
-        return TableSession::query()->open()
+        return TableSession::query()->when($openOnly, fn ($query) => $query->open())
             ->with('table')
             ->where('qr_token_hash', hash('sha256', $token))
             ->first();

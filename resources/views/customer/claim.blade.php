@@ -21,7 +21,10 @@
         <section class="customer-claim__destination" aria-labelledby="customer-claim-account">
             <h2 id="customer-claim-account">บัญชีที่จะรับออเดอร์</h2>
             <p class="customer-claim__email"><x-back-office-icon name="user" /> <strong>{{ auth()->user()->email }}</strong></p>
-            <p>เมื่อยืนยัน ออเดอร์นี้จะแสดงในออเดอร์ของฉัน กรุณายืนยันก่อนปิดรอบโต๊ะ</p>
+            <p>เมื่อยืนยัน ออเดอร์นี้จะแสดงในออเดอร์ของฉัน</p>
+            @if ($deadline = $order->tableSession->closedRoundDeadline())
+                <p>เก็บและรีวิวออเดอร์นี้ได้ถึง @include('customer.partials.review-deadline')</p>
+            @endif
 
             <div class="customer-claim__actions" data-customer-action-group>
                 <form method="post" action="{{ route('customer.claim.confirm', $order) }}" data-customer-submit>

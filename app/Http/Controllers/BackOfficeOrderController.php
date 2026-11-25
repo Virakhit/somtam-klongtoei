@@ -29,7 +29,7 @@ class BackOfficeOrderController extends Controller
             'selectedRound' => $session,
             'orders' => $session === null ? null : Order::query()
                 ->where('table_session_id', $session->id)
-                ->with('items')
+                ->with(['items', 'placedBy:id,name,username'])
                 ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [OrderStatus::Pending->value])
                 ->orderByDesc('id')
                 ->paginate(15, pageName: 'orders_page')->withQueryString(),

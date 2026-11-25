@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -27,5 +28,15 @@ class TableSession extends Model
     public function scopeOpen(Builder $query): Builder
     {
         return $query->whereNull('closed_at');
+    }
+
+    public function closedRoundDeadline(): ?CarbonImmutable
+    {
+        return $this->closed_at?->utc()->addHours(24);
+    }
+
+    public function isWithinClosedRoundWindow(): bool
+    {
+        return $this->closedRoundDeadline()?->isFuture() ?? false;
     }
 }

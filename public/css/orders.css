@@ -280,6 +280,9 @@
 .orders-queue-ticket:last-child { border-bottom: 0; }
 .orders-queue-ticket:target { outline: 2px solid var(--orders-green); outline-offset: -2px; background: var(--orders-green-pale); }
 .orders-queue-ticket__head { display: grid; gap: 8px; justify-items: start; }
+.orders-queue-ticket__head > div { min-width: 0; }
+.orders-ticket-recorder { color: var(--orders-muted); font-size: .875rem; overflow-wrap: anywhere; }
+.orders-ticket-recorder strong { color: var(--orders-ink); }
 .orders-ticket-meta { color: var(--orders-muted); font-size: .8125rem; }
 .orders-status {
     display: inline-flex;

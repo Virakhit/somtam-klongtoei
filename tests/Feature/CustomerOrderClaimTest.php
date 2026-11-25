@@ -84,7 +84,7 @@ class CustomerOrderClaimTest extends TestCase
                 ->assertSee('ออเดอร์ #'.$first->id.' รอยืนยัน')
                 ->assertSee('สมัครสมาชิก')
                 ->assertSee('เข้าสู่ระบบ')
-                ->assertSee('ยืนยันก่อนปิดรอบโต๊ะ');
+                ->assertSee('เก็บได้ภายใน 24 ชั่วโมงหลังปิดรอบโต๊ะ');
         }
         $guestSessionId = Session::getId();
         $this->post('/account/register', [
@@ -104,7 +104,7 @@ class CustomerOrderClaimTest extends TestCase
         $this->assertNull($other->refresh()->customer_user_id);
     }
 
-    public function test_login_preserves_only_the_selected_intent_and_checkout_expires_it(): void
+    public function test_login_preserves_only_the_selected_intent_and_the_deadline_expires_it(): void
     {
         $member = User::factory()->create();
         $order = $this->place('อาหารก่อนเข้าสู่ระบบ');
@@ -114,7 +114,8 @@ class CustomerOrderClaimTest extends TestCase
             ->assertRedirect(route('customer.claim.show', $order))->assertSessionMissing('qr_order_owner_secret');
         $this->assertNotSame($guestSessionId, Session::getId());
         $this->round->forceFill(['closed_at' => now()])->save();
-        $this->post(route('customer.claim.confirm', $order))->assertConflict();
+        $this->travel(24)->hours();
+        $this->post(route('customer.claim.confirm', $order))->assertConflict()->assertSee('หมดเวลารีวิวแล้ว');
         $this->post($this->select($order))->assertNotFound();
         $this->assertNull($order->refresh()->customer_user_id);
     }

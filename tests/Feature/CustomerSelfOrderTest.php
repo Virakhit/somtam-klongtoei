@@ -97,7 +97,7 @@ class CustomerSelfOrderTest extends TestCase
         $this->get($url)->assertOk()->assertDontSee('คอหมูย่าง')->assertDontSee($fish->name)->assertDontSee($salad->name);
         $round->forceFill(['closed_at' => now()])->save();
         $this->useGuestSession($guestB);
-        $this->get($url)->assertNotFound()->assertDontSee($fish->name);
+        $this->get($url)->assertRedirect(route('ordering.orders.thanks', $round->qr_token))->assertDontSee($fish->name);
         $this->postJson($store, $payloadB)->assertNotFound();
         $newRound = $sessions->open($round->table);
         $this->get(route('ordering.orders.index', $newRound->qr_token))->assertOk()->assertDontSee($fish->name);

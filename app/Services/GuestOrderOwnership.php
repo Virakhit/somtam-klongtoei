@@ -20,4 +20,9 @@ final class GuestOrderOwnership
 
         return hash_hmac('sha256', (string) $round->getKey(), $secret);
     }
+
+    public static function existingHashFor(TableSession $round): ?string
+    {
+        return Session::has(self::SESSION_KEY) ? self::hashFor($round) : null;
+    }
 }

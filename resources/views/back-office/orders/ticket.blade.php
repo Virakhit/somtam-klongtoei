@@ -2,6 +2,7 @@
     <div class="orders-queue-ticket__head">
         <div>
             <h3>ออเดอร์ #{{ $order->id }}</h3>
+            <p class="orders-ticket-recorder">@include('back-office.orders.recorder')</p>
             <p class="orders-ticket-meta">
                 <time datetime="{{ $order->created_at->toIso8601String() }}">{{ $order->created_at->timezone('Asia/Bangkok')->format('H:i') }} น.</time>
                 <span>· {{ $order->source->label() }}</span>

@@ -19,7 +19,7 @@
         <span class="customer-sr-only"> {{ $item->menu_item_name }}</span>
         <x-back-office-icon name="chevron" class="customer-review__chevron" />
     </summary>
-    <form class="customer-form" method="post" action="{{ route('customer.reviews.store', [$order, $item]) }}" data-customer-submit>
+    <form class="customer-form" method="post" action="{{ route('customer.reviews.store', ['order' => $order, 'item' => $item] + ($roundFilter ? ['round' => $roundFilter] : [])) }}" data-customer-submit>
         @csrf
         <input type="hidden" name="_review_item" value="{{ $item->id }}">
 

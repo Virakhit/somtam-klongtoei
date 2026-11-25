@@ -133,7 +133,7 @@ class TableSessionsTest extends TestCase
             ->assertSee('href="https://orders.example.test'.$orderPath.'" rel="noreferrer" data-table-order-link', false);
     }
 
-    public function test_qr_resolves_only_an_open_session_and_cannot_be_reused_after_closing(): void
+    public function test_qr_opens_only_its_current_round_and_closed_qr_goes_to_thanks(): void
     {
         $table = Table::create(['name' => 'โต๊ะ E1']);
         $sessions = app(TableSessionService::class);
@@ -159,7 +159,8 @@ class TableSessionsTest extends TestCase
         $this->assertNotSame($first->qr_token, $second->qr_token);
         $this->assertSame($second->id, $sessions->resolveToken($second->qr_token)->id);
         $this->assertNull($sessions->resolveToken($first->qr_token));
-        $this->get($qr)->assertNotFound()->assertDontSee($table->name);
+        $this->get($qr)->assertRedirect(route('ordering.orders.thanks', $first->qr_token))
+            ->assertHeader('Referrer-Policy', 'no-referrer');
 
         $this->actingAs(User::factory()->create(['back_office_role' => BackOfficeRole::Employee]));
         $this->get(route('back-office.tables.sessions.qr', $first))->assertGone()

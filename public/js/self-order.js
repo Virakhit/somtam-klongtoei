@@ -310,6 +310,12 @@ function initMenu(root) {
                 body: JSON.stringify(attempt),
                 signal: AbortSignal.timeout(15000),
             });
+            const thanks = response.headers.get('X-Order-Round-Closed');
+            if (!response.ok && thanks) {
+                closeRound();
+                window.location.replace(thanks);
+                return;
+            }
             if (response.status === 404) return closeRound();
 
             if (response.status === 419) {
@@ -536,6 +542,12 @@ function initHistory(root) {
                 headers: { 'X-Order-History-Refresh': '1' },
                 cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000),
             });
+            const thanks = response.headers.get('X-Order-Round-Closed');
+            if (!response.ok && thanks) {
+                closed = true;
+                window.location.replace(thanks);
+                return;
+            }
             if (response.status === 404) {
                 closed = true;
                 content.replaceChildren();

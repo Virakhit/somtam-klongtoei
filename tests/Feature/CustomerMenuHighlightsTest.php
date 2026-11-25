@@ -110,7 +110,9 @@ class CustomerMenuHighlightsTest extends TestCase
 
         $this->app['auth']->logout();
         $guest->forceFill(['closed_at' => $now])->save();
-        $this->get($url)->assertNotFound()->assertDontSee('โปรเฉพาะหน้าลูกค้า');
+        $thanks = route('ordering.orders.thanks', $guest->qr_token);
+        $this->get($url)->assertRedirect($thanks);
+        $this->get($thanks)->assertOk()->assertDontSee('โปรเฉพาะหน้าลูกค้า')->assertDontSee('โปรโมชันตอนนี้');
         $this->get(route('ordering.orders.create', 'invalid'))->assertNotFound()->assertDontSee('โปรเฉพาะหน้าลูกค้า');
     }
 

@@ -22,16 +22,25 @@ class PaymentController extends Controller
         abort_unless($request->user()->canAny(['access-shop', 'access-admin', 'access-employee']), 403);
 
         $rounds = TableSession::query()->open()->with('table')->orderBy('id')->get();
-        $selected = $request->filled('session') ? $rounds->find($request->integer('session')) : $rounds->first();
+        $sessionId = $request->filled('session') ? $request->integer('session') : null;
+        $selected = $sessionId === null ? $rounds->first() : $rounds->find($sessionId);
+        $quote = $selected ? $checkout->quote($selected, withOrders: true) : null;
+        $quote?->orders?->load('placedBy:id,name,username');
+
+        $payments = Payment::query()->with(['tableSession.table', 'confirmer:id,name,username']);
+        $recentPayments = (clone $payments)->orderByDesc('confirmed_at')->orderByDesc('id')->limit(15)->get();
+        $shownPayment = $sessionId !== null && $quote === null
+            ? ($recentPayments->firstWhere('table_session_id', $sessionId) ?? $payments->where('table_session_id', $sessionId)->first())
+            : null;
 
         return view('back-office.payments.index', [
             'rounds' => $rounds,
             'selected' => $selected,
             'method' => $request->query('method') === 'cash' ? PaymentMethod::Cash : PaymentMethod::Qr,
-            'quote' => $selected ? $checkout->quote($selected, withOrders: true) : null,
+            'quote' => $quote,
             'qrUrl' => $qr->url(),
-            'recentPayments' => Payment::query()->with(['tableSession.table', 'confirmer'])
-                ->orderByDesc('confirmed_at')->orderByDesc('id')->limit(15)->get(),
+            'recentPayments' => $recentPayments,
+            'shownPayment' => $shownPayment,
         ]);
     }
 

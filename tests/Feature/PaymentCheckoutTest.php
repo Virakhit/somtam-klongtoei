@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Enums\BackOfficeRole;
+use App\Enums\OrderSource;
 use App\Enums\OrderStatus;
 use App\Enums\PromotionDiscountType;
 use App\Models\MenuItem;
 use App\Models\MenuOption;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Promotion;
 use App\Models\Table;
 use App\Models\TableSession;
@@ -124,6 +126,86 @@ class PaymentCheckoutTest extends TestCase
         $this->post(route('back-office.payments.confirm', $session), $input)->assertSessionHasErrors('checkout');
         $this->assertDatabaseCount('payments', 1);
         $this->assertDatabaseHas('table_sessions', ['id' => $next->id, 'closed_at' => null]);
+    }
+
+    public function test_order_recorder_and_cashier_are_distinct_from_the_later_viewer(): void
+    {
+        $round = $this->openTable('โต๊ะตรวจผู้รับผิดชอบ');
+        $recorder = User::factory()->create(['name' => 'สมชาย ผู้บันทึก', 'back_office_role' => BackOfficeRole::Employee]);
+        $cashier = User::factory()->create(['name' => 'อรทัย ผู้คิดเงิน', 'back_office_role' => BackOfficeRole::Employee]);
+        $viewer = User::factory()->create(['name' => 'ปาริชาติ ผู้ตรวจ', 'back_office_role' => BackOfficeRole::Admin]);
+        $formerStaff = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
+        $menu = MenuItem::create(['name' => 'ตำปู', 'price_satang' => 6500, 'is_available' => true]);
+        $input = fn () => [
+            'request_id' => (string) Str::uuid(),
+            'items' => [['menu_item_id' => $menu->id, 'quantity' => 1]],
+        ];
+        $orderIndex = route('back-office.orders.index', ['table_session_id' => $round->id]);
+
+        $this->actingAs($recorder)->post(route('back-office.orders.store', $round), $input() + ['placed_by' => $viewer->id])
+            ->assertRedirect($orderIndex);
+        $pos = Order::sole();
+        $this->assertSame($recorder->id, $pos->placed_by);
+        $qr = app(OrderService::class)->placeFromQr($round->qr_token, $input())['order'];
+        $legacy = app(OrderService::class)->placeForStaff($round, $formerStaff, $input())['order'];
+        $formerStaff->delete();
+        $this->assertNull($legacy->refresh()->placed_by);
+
+        $public = $this->get(route('ordering.payments.show', $round->qr_token))
+            ->assertOk()->assertDontSee($recorder->name)->assertDontSee($recorder->email)
+            ->assertDontSee($cashier->name)->assertDontSee('ผู้บันทึกออเดอร์');
+        $this->assertTrue($public->viewData('quote')->orders->every(fn (Order $order) => ! $order->relationLoaded('placedBy')));
+
+        $this->actingAs($cashier);
+        $assertOrderLabels = fn ($page) => $page->assertOk()
+            ->assertSeeTextInOrder(['ออเดอร์ #'.$qr->id, 'ลูกค้าสั่งผ่าน QR'])
+            ->assertSeeTextInOrder(['ออเดอร์ #'.$legacy->id, 'ไม่พบชื่อผู้บันทึก'])
+            ->assertSeeTextInOrder(['ออเดอร์ #'.$pos->id, 'ผู้บันทึกออเดอร์', $recorder->name])
+            ->assertDontSee($recorder->email);
+        $assertOrderLabels($this->get($orderIndex));
+        $page = $assertOrderLabels($this->get($this->index($round)));
+        $page->assertSeeTextInOrder(['บัญชีที่จะยืนยัน', $cashier->name]);
+        $quote = $page->viewData('quote');
+        $this->assertTrue($quote->orders->every(fn (Order $order) => $order->relationLoaded('placedBy')));
+
+        $this->post(route('back-office.payments.confirm', $round), [
+            'quote_version' => $quote->version(), 'received_baht' => '195.00', 'confirmed_by' => $viewer->id,
+        ])->assertRedirect($this->index($round))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('payments', ['table_session_id' => $round->id, 'confirmed_by' => $cashier->id]);
+        $this->assertNotNull($round->fresh()->closed_at);
+
+        $this->actingAs($viewer)->get($this->index($round))->assertOk()
+            ->assertSeeTextInOrder(['ปิดรอบแล้ว', 'ผู้คิดเงิน', $cashier->name, 'รายการยืนยันล่าสุด', 'ผู้คิดเงิน', $cashier->name])
+            ->assertDontSee('บัญชีที่จะยืนยัน')
+            ->assertViewHas('shownPayment', fn (Payment $payment) => $payment->confirmer->is($cashier));
+        $assertOrderLabels($this->get($orderIndex));
+    }
+
+    public function test_archived_payment_and_recorder_use_username_when_account_name_is_blank(): void
+    {
+        $round = $this->openTable('โต๊ะรอบเก่า');
+        $staff = User::factory()->create(['name' => ' ', 'username' => 'pos-archive', 'back_office_role' => BackOfficeRole::Employee]);
+        $order = $this->order($round, 6500);
+        $order->forceFill(['source' => OrderSource::MobilePos, 'placed_by' => $staff->id])->save();
+        $page = $this->actingAs($staff)->get($this->index($round))->assertOk()
+            ->assertSeeTextInOrder(['ผู้บันทึกออเดอร์', 'pos-archive', 'บัญชีที่จะยืนยัน', 'pos-archive']);
+
+        $this->post(route('back-office.payments.confirm', $round), [
+            'quote_version' => $page->viewData('quote')->version(), 'received_baht' => '65.00',
+        ])->assertSessionHasNoErrors();
+        $this->travel(1)->day();
+        $viewer = User::factory()->create(['back_office_role' => BackOfficeRole::Admin]);
+        for ($index = 1; $index <= 15; $index++) {
+            $laterRound = $this->openTable('โต๊ะประวัติ '.$index);
+            Payment::query()->create([
+                'table_session_id' => $laterRound->id, 'net_satang' => 6500, 'confirmed_by' => $viewer->id, 'confirmed_at' => now(),
+            ]);
+            $laterRound->forceFill(['closed_at' => now()])->save();
+        }
+
+        $this->actingAs($viewer)->get($this->index($round))->assertOk()
+            ->assertSeeTextInOrder(['โต๊ะรอบเก่า', 'ผู้คิดเงิน', 'pos-archive'])
+            ->assertViewHas('recentPayments', fn ($payments) => $payments->count() === 15 && ! $payments->contains('table_session_id', $round->id));
     }
 
     public static function cashAmounts(): array

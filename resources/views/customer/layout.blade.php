@@ -5,6 +5,7 @@
         @endif
         <link rel="stylesheet" href="{{ asset('css/customer-account.css') }}">
         <script src="{{ asset('js/customer-account.js') }}" defer></script>
+        @yield('customer-head')
     </x-slot:head>
 
     <a href="#customer-main" class="customer-skip">ข้ามไปยังเนื้อหา</a>

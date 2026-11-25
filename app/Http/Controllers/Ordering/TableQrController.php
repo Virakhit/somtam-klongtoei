@@ -12,8 +12,12 @@ class TableQrController extends Controller
 {
     public function __invoke(string $token, TableSessionService $sessions): RedirectResponse|Response
     {
-        $session = $sessions->resolveToken($token);
+        $session = $sessions->resolveRoundForReview($token);
         $headers = ['Cache-Control' => 'no-store, private', 'Referrer-Policy' => 'no-referrer'];
+
+        if ($session?->closed_at !== null) {
+            return to_route('ordering.orders.thanks', ['token' => $token], headers: $headers);
+        }
 
         if ($session !== null && Route::has('ordering.orders.create')) {
             return to_route('ordering.orders.create', ['token' => $token], headers: $headers);

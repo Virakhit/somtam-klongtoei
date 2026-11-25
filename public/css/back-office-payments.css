@@ -208,6 +208,9 @@
 .payment-staff .payment-item-order { overflow: hidden; border: 1px solid var(--pay-line); border-radius: var(--pay-control); }
 .payment-staff .payment-item-order-heading { padding: 7px 10px; background: var(--pay-neutral); }
 .payment-staff .payment-item-order-heading h3 { font-size: .92rem; }
+.payment-staff .payment-person { min-width: 0; overflow-wrap: anywhere; }
+.payment-staff .payment-order-recorder { font-size: .875rem; }
+.payment-staff .payment-order-recorder strong { color: var(--pay-ink); }
 .payment-staff .payment-item-lines { padding: 0; list-style: none; }
 .payment-staff .payment-item-lines li {
     display: grid;
@@ -367,6 +370,7 @@
 .payment-staff .payment-history-scroll { overflow: auto; border: 1px solid var(--pay-line); border-radius: 10px; }
 .payment-staff .payment-history table { width: 100%; border-collapse: collapse; text-align: start; white-space: nowrap; font-size: .875rem; }
 .payment-staff .payment-history :is(th, td) { padding: 7px 14px; text-align: start; }
+.payment-staff .payment-history td.payment-history-person { min-width: 7rem; max-width: 13rem; white-space: normal; }
 .payment-staff .payment-history tbody th { padding-block: 0; }
 .payment-staff .payment-history thead { background: var(--pay-green-soft); }
 .payment-staff .payment-history tbody tr + tr { border-block-start: 1px solid var(--pay-line); }

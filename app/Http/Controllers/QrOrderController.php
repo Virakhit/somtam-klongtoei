@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Services\GuestOrderOwnership;
 use App\Services\MenuCatalog;
 use App\Services\OrderService;
+use App\Services\Reviews\OrderClaim;
 use App\Services\TableSessionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -14,16 +15,24 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class QrOrderController extends Controller
 {
     private const RECENT_ORDER = 'recent_qr_order';
 
+    private const CLOSED_ROUND_HEADER = 'X-Order-Round-Closed';
+
     public function create(string $token, TableSessionService $sessions, MenuCatalog $catalog): Response
     {
-        $session = $sessions->resolveToken($token);
+        $session = $sessions->resolveRoundForReview($token);
         if ($session === null) {
             return response()->view('ordering.table-context', ['tableSession' => null], 404);
+        }
+
+        if ($session->closed_at !== null) {
+            return to_route('ordering.orders.thanks', $token);
         }
 
         session()->forget('customer_qr_menu');
@@ -65,15 +74,21 @@ class QrOrderController extends Controller
         }
 
         $request->session()->put('customer_qr_menu', ['token' => $token, 'draft_scope' => hash('sha256', $guestHash)]);
+        $request->session()->forget(OrderClaim::REVIEW_ROUND_SESSION);
 
         return to_route('customer.'.$action);
     }
 
     public function index(Request $request, string $token, TableSessionService $sessions): Response|View
     {
-        $session = $sessions->resolveToken($token);
+        $session = $sessions->resolveRoundForReview($token);
         if ($session === null) {
             return response('', 404);
+        }
+        if ($session->closed_at !== null) {
+            return $request->header('X-Order-History-Refresh') === '1'
+                ? response('', 409, [self::CLOSED_ROUND_HEADER => $this->thanksPath($token)])
+                : to_route('ordering.orders.thanks', $token);
         }
 
         $orders = Order::query()->whereBelongsTo($session)
@@ -100,9 +115,21 @@ class QrOrderController extends Controller
         ]);
     }
 
-    public function store(Request $request, string $token, OrderService $orders): JsonResponse|RedirectResponse
+    public function store(Request $request, string $token, OrderService $orders, TableSessionService $sessions): JsonResponse|RedirectResponse
     {
-        $result = $orders->placeFromQr($token, $request->all());
+        try {
+            $result = $orders->placeFromQr($token, $request->all());
+        } catch (HttpExceptionInterface $exception) {
+            if (! in_array($exception->getStatusCode(), [404, 409], true) || $sessions->resolveRoundForReview($token)?->closed_at === null) {
+                throw $exception;
+            }
+
+            if (! $request->expectsJson()) {
+                return to_route('ordering.orders.thanks', $token);
+            }
+
+            throw new HttpException($exception->getStatusCode(), $exception->getMessage(), $exception, [self::CLOSED_ROUND_HEADER => $this->thanksPath($token)] + $exception->getHeaders());
+        }
         $order = $result['order'];
         $request->session()->put(self::RECENT_ORDER, ['round' => (int) $order->table_session_id, 'id' => $order->id]);
 
@@ -115,5 +142,10 @@ class QrOrderController extends Controller
         }
 
         return to_route('ordering.orders.index', ['token' => $token]);
+    }
+
+    private function thanksPath(string $token): string
+    {
+        return route('ordering.orders.thanks', $token, absolute: false);
     }
 }
