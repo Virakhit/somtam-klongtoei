@@ -24,7 +24,7 @@ class ClosedRoundReceipt
         $items = OrderItem::query()->whereIn('order_id', Order::query()->billable()->whereBelongsTo($round)->select('id'))
             ->orderBy('order_id')->orderBy('id')
             ->when($export, fn ($query) => $query->limit(self::MAX_EXPORT_ITEMS + 1))
-            ->get(['menu_item_name', 'quantity', 'line_total_satang', 'options_snapshot']);
+            ->get(['menu_item_name', 'quantity', 'cancelled_quantity', 'unit_price_satang', 'line_total_satang', 'options_snapshot']);
 
         if ($export && $items->count() > self::MAX_EXPORT_ITEMS) {
             return null;
@@ -41,9 +41,10 @@ class ClosedRoundReceipt
             'method' => $payment->payment_method->label(),
             'items' => $items->map(fn (OrderItem $item) => [
                 'name' => $item->menu_item_name,
-                'quantity' => $item->quantity,
-                'amount' => $this->baht($item->line_total_satang),
+                'quantity' => $item->chargedQuantity(),
+                'amount' => $this->baht($item->chargedTotalSatang()),
                 'options' => array_column($item->options_snapshot ?? [], 'name'),
+                ...($item->cancelled_quantity > 0 ? ['cancelledQuantity' => $item->cancelled_quantity] : []),
             ])->all(),
             'totals' => [
                 ['label' => 'ยอดก่อนส่วนลด', 'amount' => $this->baht($payment->net_satang + $payment->discount_satang)],

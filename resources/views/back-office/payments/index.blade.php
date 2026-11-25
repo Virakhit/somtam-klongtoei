@@ -28,6 +28,9 @@
         @error('checkout')
             <p class="payment-notice payment-notice--error" role="alert" tabindex="-1" data-payment-focus>{{ $message }}</p>
         @enderror
+        @error('item_cancellation')
+            <p class="payment-notice payment-notice--error" role="alert" tabindex="-1" data-payment-focus>{{ $message }}</p>
+        @enderror
 
         <div class="payment-counter">
             @if ($rounds->isNotEmpty())
@@ -94,6 +97,7 @@
                             <a class="payment-action payment-action--quiet" href="{{ route('back-office.payments.index', ['session' => $selected->id]) }}">อัปเดตยอด</a>
                         </div>
                     @endif
+                    @includeWhen($quote->cancellations->isNotEmpty(), 'back-office.payments.cancellations', ['cancellations' => $quote->cancellations])
                 @elseif ($shownPayment)
                     @php($paidCash = $shownPayment->payment_method === PaymentMethod::Cash)
                     <header class="payment-ticket-heading">
@@ -121,6 +125,7 @@
                             <a class="payment-action payment-action--secondary" href="{{ route('back-office.payments.index') }}">กลับไปคิดเงินโต๊ะอื่น</a>
                         @endif
                     </div>
+                    @includeWhen($shownCancellations->isNotEmpty(), 'back-office.payments.cancellations', ['cancellations' => $shownCancellations])
                 @else
                     <div class="payment-ticket-column payment-blank">
                         <h2 id="checkout-heading">{{ $rounds->isEmpty() ? 'ขณะนี้ไม่มีรอบโต๊ะที่เปิดอยู่' : 'ไม่พบรอบโต๊ะที่เปิดอยู่สำหรับรายการนี้' }}</h2>

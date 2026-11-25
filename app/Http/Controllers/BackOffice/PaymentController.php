@@ -4,7 +4,9 @@ namespace App\Http\Controllers\BackOffice;
 
 use App\Enums\PaymentMethod;
 use App\Http\Controllers\Controller;
+use App\Models\OrderItemCancellation;
 use App\Models\Payment;
+use App\Models\ShopPaymentSetting;
 use App\Models\TableSession;
 use App\Services\Payments\CheckoutQuote;
 use App\Services\Payments\CheckoutService;
@@ -21,26 +23,32 @@ class PaymentController extends Controller
     {
         abort_unless($request->user()->canAny(['access-shop', 'access-admin', 'access-employee']), 403);
 
-        $rounds = TableSession::query()->open()->with('table')->orderBy('id')->get();
+        $rounds = TableSession::query()->forTables()->open()->with('table')->orderBy('id')->get();
         $sessionId = $request->filled('session') ? $request->integer('session') : null;
         $selected = $sessionId === null ? $rounds->first() : $rounds->find($sessionId);
         $quote = $selected ? $checkout->quote($selected, withOrders: true) : null;
         $quote?->orders?->load('placedBy:id,name,username');
 
-        $payments = Payment::query()->with(['tableSession.table', 'confirmer:id,name,username']);
+        $payments = Payment::query()->whereHas('tableSession', fn ($session) => $session->forTables())
+            ->with(['tableSession.table', 'confirmer:id,name,username']);
         $recentPayments = (clone $payments)->orderByDesc('confirmed_at')->orderByDesc('id')->limit(15)->get();
         $shownPayment = $sessionId !== null && $quote === null
             ? ($recentPayments->firstWhere('table_session_id', $sessionId) ?? $payments->where('table_session_id', $sessionId)->first())
             : null;
+
+        $paymentSettings = ShopPaymentSetting::current();
 
         return view('back-office.payments.index', [
             'rounds' => $rounds,
             'selected' => $selected,
             'method' => $request->query('method') === 'cash' ? PaymentMethod::Cash : PaymentMethod::Qr,
             'quote' => $quote,
-            'qrUrl' => $qr->url(),
+            'qrUrl' => $qr->url($paymentSettings),
+            'paymentSettings' => $paymentSettings,
             'recentPayments' => $recentPayments,
             'shownPayment' => $shownPayment,
+            'shownCancellations' => $shownPayment ? OrderItemCancellation::query()
+                ->where('table_session_id', $shownPayment->table_session_id)->with('orderItem')->latest('id')->get() : collect(),
         ]);
     }
 
@@ -50,7 +58,7 @@ class PaymentController extends Controller
 
         $roundId = filter_var($tableSession, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         abort_if($roundId === false, 404);
-        $round = TableSession::query()->findOrFail($roundId);
+        $round = TableSession::query()->forTables()->findOrFail($roundId);
         $parameters = ['session' => $round->getKey()];
         if ($request->input('payment_method') === PaymentMethod::Cash->value) {
             $parameters['method'] = PaymentMethod::Cash->value;

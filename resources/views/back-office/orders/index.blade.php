@@ -7,6 +7,7 @@
     <div class="orders-page orders-queue" data-order-queue>
         <header class="orders-queue-heading">
             <h1>คิวออเดอร์</h1>
+            <a class="orders-button orders-button--secondary" href="{{ route('back-office.pickups.index') }}">คิวกลับบ้าน</a>
             <div data-order-notifications="{{ route('back-office.orders.notifications') }}"
                 @class(['orders-live', 'orders-live--active' => $notification['latest_url']])>
                 <span class="orders-live__count">

@@ -28,6 +28,7 @@
 .customer-account .round-receipt__items :is(th, td):not(:first-child) { padding-inline-start: 7px; text-align: end; white-space: nowrap; }
 .customer-account .round-receipt__items td { padding-block: 8px; border-block-start: 1px solid var(--customer-divider); overflow-wrap: anywhere; }
 .customer-account .round-receipt__options { padding-inline-start: 14px; color: var(--customer-muted); font-size: var(--text-menu-label, .875rem); list-style: disc; }
+.customer-account .round-receipt__adjustment { display: block; color: var(--customer-muted); font-size: var(--text-menu-label, .875rem); }
 .customer-account .round-receipt__totals { padding-block-start: 9px; border-block-start: 1px dashed var(--customer-muted); }
 .customer-account .round-receipt__net { font-size: var(--text-menu-heading, 1.25rem); font-weight: 800; color: var(--customer-green-dark); }
 .customer-account .round-receipt :is(time, dd, td, .round-receipt__paid) { font-variant-numeric: tabular-nums; }

@@ -37,7 +37,9 @@ class CustomerSelfOrderTest extends TestCase
             ->assertSee('class="so-detail-photo" src="'.$placeholder.'"', false)
             ->assertDontSee('ขายหมดชั่วคราว')
             ->assertDontSee('เมนูที่ซ่อน')
-            ->assertSee(route('ordering.payments.show', $round->qr_token, absolute: false));
+            ->assertSee(route('takeaway.index', absolute: false))
+            ->assertDontSee(route('ordering.payments.show', $round->qr_token, absolute: false))
+            ->assertDontSee('data-payment-link', false);
     }
 
     public function test_two_guest_sessions_at_one_table_only_see_and_replay_their_own_orders(): void
@@ -90,7 +92,9 @@ class CustomerSelfOrderTest extends TestCase
             ->assertSee('พร้อมเสิร์ฟ')->assertSee('2 × คอหมูย่าง')->assertSee('190.00')
             ->assertDontSee('ชื่อที่เพิ่งเปลี่ยน')->assertDontSee($fish->name)->assertDontSee($salad->name)
             ->assertDontSee($rice->name)->assertDontSee($payloadA['request_id'])->assertDontSee($orderA->guest_owner_hash);
-        $this->get(route('ordering.payments.show', $round->qr_token))->assertOk()->assertSee('380.00');
+        $this->get(route('ordering.payments.show', $round->qr_token))->assertRedirect($url);
+        $this->get($url)->assertOk()->assertDontSee('380.00')->assertDontSee('ดูยอดชำระทั้งโต๊ะ')
+            ->assertDontSee(route('ordering.payments.show', $round->qr_token, absolute: false));
         $this->assertSame(38000, $orders->subtotalSatang($round->id));
 
         $this->app['session']->invalidate();

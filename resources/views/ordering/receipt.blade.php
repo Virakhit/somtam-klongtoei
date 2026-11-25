@@ -49,6 +49,9 @@
                                             @endforeach
                                         </ul>
                                     @endif
+                                    @if (isset($item['cancelledQuantity']))
+                                        <small class="round-receipt__adjustment">สั่ง {{ $item['quantity'] + $item['cancelledQuantity'] }} · ตัดออก {{ $item['cancelledQuantity'] }}</small>
+                                    @endif
                                 </td>
                                 <td>{{ $item['quantity'] }}</td>
                                 <td>{{ $item['amount'] }}</td>

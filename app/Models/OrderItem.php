@@ -20,6 +20,7 @@ class OrderItem extends Model
             'options_snapshot' => 'array',
             'unit_price_satang' => 'integer',
             'line_total_satang' => 'integer',
+            'cancelled_quantity' => 'integer',
         ];
     }
 
@@ -36,5 +37,15 @@ class OrderItem extends Model
     public function menuItem(): BelongsTo
     {
         return $this->belongsTo(MenuItem::class)->withTrashed();
+    }
+
+    public function chargedQuantity(): int
+    {
+        return $this->quantity - $this->cancelled_quantity;
+    }
+
+    public function chargedTotalSatang(): int
+    {
+        return $this->line_total_satang - ($this->unit_price_satang * $this->cancelled_quantity);
     }
 }

@@ -22,7 +22,7 @@ class RecordSystemError
             }
 
             $category = match (true) {
-                $request->routeIs('ordering.payments.*', 'back-office.payments.*') => SystemErrorCategory::Payments,
+                $request->routeIs('ordering.payments.*', 'ordering.orders.promotion', 'back-office.payments.*') => SystemErrorCategory::Payments,
                 $request->routeIs('ordering.orders.*', 'back-office.orders.*', 'back-office.kitchen.*') => SystemErrorCategory::Orders,
                 default => SystemErrorCategory::Application,
             };

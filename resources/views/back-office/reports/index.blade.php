@@ -102,7 +102,7 @@
                     </div>
                     <div>
                         <dt>รอบที่ยืนยันชำระ</dt>
-                        <dd class="reports-sessions">{{ number_format($report->confirmedSessions) }} <span>รอบโต๊ะ</span></dd>
+                        <dd class="reports-sessions">{{ number_format($report->confirmedSessions) }} <span>บิล</span></dd>
                     </div>
                 </dl>
                 <p class="reports-note reports-sales-definition">ยอดสุทธิรวมหลังหักส่วนลดของรอบที่ยืนยันชำระแล้ว</p>

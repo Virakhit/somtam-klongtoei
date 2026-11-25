@@ -4,9 +4,12 @@ namespace App\Services\Payments;
 
 use App\Enums\PaymentMethod;
 use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\OrderItemCancellation;
 use App\Models\Payment;
 use App\Models\TableSession;
 use App\Models\User;
+use App\Services\Promotions\PromotionQuote;
 use App\Services\Promotions\PromotionService;
 use App\Services\TableSessionService;
 use Carbon\CarbonImmutable;
@@ -21,13 +24,13 @@ class CheckoutService
         private PromotionService $promotions,
     ) {}
 
-    public function quote(TableSession $tableSession, bool $withOrders = false): ?CheckoutQuote
+    public function quote(TableSession $tableSession, bool $withOrders = false, bool $lockPromotion = false): ?CheckoutQuote
     {
-        return DB::transaction(function () use ($tableSession, $withOrders): ?CheckoutQuote {
+        return DB::transaction(function () use ($tableSession, $withOrders, $lockPromotion): ?CheckoutQuote {
             $session = TableSession::query()->sharedLock()->findOrFail($tableSession->getKey());
 
             return $session->closed_at === null
-                ? $this->readQuote($session, CarbonImmutable::now('UTC'), withOrders: $withOrders)
+                ? $this->readQuote($session, CarbonImmutable::now('UTC'), $lockPromotion, $withOrders)
                 : null;
         }, 5);
     }
@@ -35,7 +38,7 @@ class CheckoutService
     public function selectPromotion(TableSession $tableSession, ?int $promotionId): void
     {
         DB::transaction(function () use ($tableSession, $promotionId): void {
-            $session = $this->lockSession($tableSession);
+            $session = CheckoutRoundLock::acquire($tableSession->id);
             abort_if($session->closed_at !== null, 404);
 
             $selection = DB::table('payment_checkout_promotions')->where('table_session_id', $session->getKey());
@@ -51,7 +54,7 @@ class CheckoutService
                 throw ValidationException::withMessages(['promotion_id' => 'กรุณาสั่งอาหารก่อนเลือกโปรโมชัน']);
             }
 
-            $this->promotions->quote($promotionId, (int) $orders->subtotal_satang, lockForUpdate: true);
+            $this->promotions->quote($promotionId, (int) $orders->original_satang - (int) $orders->cancelled_satang, lockForUpdate: true);
             $selection->updateOrInsert(['table_session_id' => $session->getKey()], ['promotion_id' => $promotionId]);
         }, 5);
     }
@@ -64,7 +67,7 @@ class CheckoutService
         PaymentMethod $method = PaymentMethod::Qr,
     ): Payment {
         return DB::transaction(function () use ($tableSession, $confirmer, $version, $receivedSatang, $method): Payment {
-            $session = $this->lockSession($tableSession);
+            $session = CheckoutRoundLock::acquire($tableSession->id);
 
             if (Payment::query()->where('table_session_id', $session->getKey())->exists()) {
                 throw ValidationException::withMessages(['checkout' => 'รอบโต๊ะนี้ยืนยันยอดแล้ว']);
@@ -120,39 +123,39 @@ class CheckoutService
                 ->with(['items' => fn ($query) => $query->orderBy('id'), 'items.menuItem:id,image_path'])
                 ->orderBy('id')->get()
             : null;
-        if ($orders === null) {
-            $totals = $this->billableTotals($tableSession);
-            $orderCount = (int) $totals->order_count;
-            $subtotal = (int) $totals->subtotal_satang;
-        } else {
-            $orderCount = $orders->count();
-            $subtotal = $orders->sum('total_satang');
-        }
+        $totals = $this->billableTotals($tableSession);
+        $subtotal = (int) $totals->original_satang - (int) $totals->cancelled_satang;
+        $cancellations = OrderItemCancellation::query()->where('table_session_id', $tableSession->id)
+            ->when($withOrders, fn ($query) => $query->with('orderItem')->latest('id'),
+                fn ($query) => $query->select('id'))
+            ->get();
         $promotionId = DB::table('payment_checkout_promotions')
             ->where('table_session_id', $tableSession->getKey())->value('promotion_id');
 
-        try {
-            $promotion = $this->promotions->quote($promotionId, $subtotal, $at, $lockPromotion);
-        } catch (ValidationException) {
-            // A saved selection can expire or stop meeting the minimum before confirmation.
-            $promotion = $this->promotions->quote(null, $subtotal, $at);
-        }
+        $promotion = $this->promotionForSubtotal($promotionId, $subtotal, $at, $lockPromotion);
 
         return new CheckoutQuote(
             $tableSession->getKey(),
-            $orderCount,
+            (int) $totals->order_count,
             $subtotal,
             $promotion->discountSatang,
             $promotion->promotionId,
             $promotion->promotionName,
             $orders,
+            $cancellations,
+            (int) $totals->latest_order_id,
         );
     }
 
     private function billableTotals(TableSession $tableSession): object
     {
-        return $this->billableOrders($tableSession)->toBase()
-            ->selectRaw('COUNT(*) AS order_count, COALESCE(SUM(total_satang), 0) AS subtotal_satang')->first();
+        $orders = $this->billableOrders($tableSession)->toBase();
+        $cancelled = OrderItem::query()->whereIn('order_id', (clone $orders)->select('id'))
+            ->where('cancelled_quantity', '>', 0)
+            ->selectRaw('COALESCE(SUM(unit_price_satang * cancelled_quantity), 0)');
+
+        return $orders->selectRaw('COUNT(*) AS order_count, MAX(id) AS latest_order_id, COALESCE(SUM(total_satang), 0) AS original_satang')
+            ->selectSub($cancelled, 'cancelled_satang')->first();
     }
 
     /** @return Builder<Order> */
@@ -161,13 +164,13 @@ class CheckoutService
         return Order::query()->billable()->where('table_session_id', $tableSession->getKey());
     }
 
-    private function lockSession(TableSession $tableSession): TableSession
+    public function promotionForSubtotal(?int $promotionId, int $subtotal, CarbonImmutable $at, bool $lockPromotion = false): PromotionQuote
     {
-        if (DB::getDriverName() === 'sqlite') {
-            // SQLite's write lock provides serialization where SELECT FOR UPDATE has no effect.
-            DB::table('table_sessions')->where('id', $tableSession->getKey())->update(['id' => DB::raw('id')]);
+        try {
+            return $this->promotions->quote($promotionId, $subtotal, $at, $lockPromotion);
+        } catch (ValidationException) {
+            // A saved selection can expire or stop meeting the minimum before confirmation.
+            return $this->promotions->quote(null, $subtotal, $at);
         }
-
-        return TableSession::query()->lockForUpdate()->findOrFail($tableSession->getKey());
     }
 }

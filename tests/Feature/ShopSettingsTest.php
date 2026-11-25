@@ -38,7 +38,7 @@ class ShopSettingsTest extends TestCase
         $this->get($customerUrl)->assertOk()
             ->assertSee($profile['name'])->assertSee($profile['address'])
             ->assertSee($profile['opening_hours'])->assertSee('href="tel:+6621234567"', false);
-        $this->get(route('ordering.payments.show', $round->qr_token))->assertOk()->assertSee($profile['name']);
+        $this->get(route('ordering.orders.index', $round->qr_token))->assertOk()->assertSee($profile['name']);
 
         $this->actingAs($admin)->put($url, ['name' => 'ส้มตำคลองเตย', 'phone' => '', 'address' => '', 'opening_hours' => ''])
             ->assertRedirect($url.'#shop-settings-profile');

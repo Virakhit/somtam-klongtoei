@@ -75,7 +75,11 @@
             ctx.font = font(700, 20);
             const lines = wrap(ctx, item.name, quantityX - left - 66).map((text) => ({ text, option: false }));
             ctx.font = font(400, 17);
-            for (const option of item.options) {
+            const details = [...item.options];
+            if (item.cancelledQuantity) {
+                details.push('สั่ง ' + (item.quantity + item.cancelledQuantity) + ' · ตัดออก ' + item.cancelledQuantity);
+            }
+            for (const option of details) {
                 const optionLines = wrap(ctx, option, quantityX - left - 84);
                 optionLines.forEach((text, index) => lines.push({ text, option: true, bullet: index === 0 }));
             }

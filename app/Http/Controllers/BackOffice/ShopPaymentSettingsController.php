@@ -31,7 +31,7 @@ class ShopPaymentSettingsController extends Controller
             return redirect($target)->withErrors($exception->errors(), 'shopQr');
         }
 
-        return redirect($target)->with('shop_qr_status', 'บันทึกรูป QR แล้ว ลูกค้าใช้รูปใหม่ในหน้าชำระเงินได้');
+        return redirect($target)->with('shop_qr_status', 'บันทึกรูป QR แล้ว พนักงานเปิดรูปใหม่ได้จากหน้าคิดเงินหลังร้าน');
     }
 
     public function destroyQr(ShopPaymentQr $qr): RedirectResponse
@@ -39,7 +39,7 @@ class ShopPaymentSettingsController extends Controller
         $qr->remove();
 
         return redirect(route('back-office.settings.index').'#shop-pay-qr')
-            ->with('shop_qr_status', 'นำรูป QR ออกแล้ว หน้าชำระเงินจะแสดงวิธีที่ยังใช้งานได้');
+            ->with('shop_qr_status', 'นำรูป QR ออกจากหน้าคิดเงินหลังร้านแล้ว');
     }
 
     public function updateBank(SaveShopBankAccountRequest $request): RedirectResponse
@@ -53,7 +53,7 @@ class ShopPaymentSettingsController extends Controller
 
         return redirect(route('back-office.settings.index').'#shop-pay-bank')->with('shop_bank_status',
             $account['account_number'] !== null
-                ? 'บันทึกบัญชีรับโอนแล้ว ลูกค้าเห็นข้อมูลในหน้าชำระเงิน'
+                ? 'บันทึกบัญชีรับโอนแล้ว พนักงานเปิดข้อมูลได้จากหน้าคิดเงินหลังร้าน'
                 : 'นำบัญชีรับโอนออกแล้ว',
         );
     }

@@ -97,6 +97,8 @@ class TableController extends Controller
 
     public function qr(Request $request, TableSession $tableSession): Response
     {
+        abort_if($tableSession->isPickup(), 404);
+
         $headers = ['Cache-Control' => 'no-store, private', 'Referrer-Policy' => 'no-referrer'];
 
         if ($tableSession->closed_at === null) {

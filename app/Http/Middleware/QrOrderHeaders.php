@@ -10,7 +10,11 @@ class QrOrderHeaders
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $response = $next($request);
+        return self::apply($next($request));
+    }
+
+    public static function apply(Response $response): Response
+    {
         $response->headers->set('Cache-Control', 'no-store, private');
         $response->headers->set('Referrer-Policy', 'no-referrer');
 

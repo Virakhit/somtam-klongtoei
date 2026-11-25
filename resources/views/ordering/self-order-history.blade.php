@@ -11,6 +11,7 @@
     <x-slot:head>
         @vite('resources/css/app.css')
         <script src="{{ asset('js/self-order.js') }}" defer></script>
+        @include('ordering.service-call-assets')
     </x-slot:head>
 
     <div class="self-order so-history-screen" data-self-order-history data-history-url="{{ route('ordering.orders.index', $token, absolute: false) }}">
@@ -35,15 +36,11 @@
             </div>
 
             <section class="so-history-summary" aria-labelledby="so-history-total-label" data-history-summary>
-                <div>
-                    <h2 id="so-history-total-label">ยอดรวมออเดอร์ของคุณ</h2>
-                    <p class="so-history-grand-total" data-history-total>฿{{ number_format($historyTotalSatang / 100, 2) }}</p>
-                </div>
-                <a class="so-history-payment" href="{{ route('ordering.payments.show', $token, absolute: false) }}">
-                    <x-back-office-icon name="wallet" />
-                    <span>ดูยอดชำระทั้งโต๊ะ</span>
-                </a>
+                <h2 id="so-history-total-label">ยอดรวมออเดอร์ของคุณ (ก่อนส่วนลด)</h2>
+                <p class="so-history-grand-total" data-history-total>฿{{ number_format($historyTotalSatang / 100, 2) }}</p>
             </section>
+
+            @include('ordering.order-history-promotion')
 
             <div class="so-history-toolbar" data-history-toolbar>
                 <h2 id="so-history-list-heading" tabindex="-1">รายการออเดอร์</h2>
@@ -66,8 +63,9 @@
                     @endif
                     <ol class="so-history" role="list" aria-labelledby="so-history-list-heading">
                         @foreach ($orders->take(30) as $order)
+                            @php($orderAmount = '฿'.number_format($order->history_order_satang / 100, 2))
                             <li class="so-history-order" id="order-{{ $order->id }}"
-                                data-order-amount="฿{{ number_format($order->total_satang / 100, 2) }}">
+                                data-order-amount="{{ $orderAmount }}">
                                 <header class="so-history-heading">
                                     <div class="so-history-reference">
                                         <span class="so-history-symbol"><x-back-office-icon name="receipt" /></span>
@@ -79,19 +77,22 @@
                                         </div>
                                     </div>
                                     <div class="so-history-order-meta">
-                                        <strong class="so-amount"><span class="sr-only">ยอดออเดอร์</span> ฿{{ number_format($order->total_satang / 100, 2) }}</strong>
+                                        <strong class="so-amount"><span class="sr-only">ยอดออเดอร์</span> {{ $orderAmount }}</strong>
                                         <strong class="so-order-status" data-status="{{ $order->status->value }}">{{ $order->status->label() }}</strong>
                                     </div>
                                 </header>
                                 <ul class="so-history-lines">
                                     @foreach ($order->items as $item)
                                         <li>
-                                            <span class="so-history-item">{{ $item->quantity }} × {{ $item->menu_item_name }}
+                                            <span class="so-history-item">{{ $item->chargedQuantity() }} × {{ $item->menu_item_name }}
                                                 @if ($item->options_snapshot)
                                                     <small>{{ collect($item->options_snapshot)->pluck('name')->implode(' · ') }}</small>
                                                 @endif
+                                                @if ($item->cancelled_quantity > 0)
+                                                    <small>ตัดออก {{ $item->cancelled_quantity }} จาก {{ $item->quantity }}</small>
+                                                @endif
                                             </span>
-                                            <span class="so-amount">฿{{ number_format($item->line_total_satang / 100, 2) }}</span>
+                                            <span class="so-amount">฿{{ number_format($item->chargedTotalSatang() / 100, 2) }}</span>
                                         </li>
                                     @endforeach
                                 </ul>

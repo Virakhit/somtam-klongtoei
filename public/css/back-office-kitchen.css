@@ -82,7 +82,7 @@
     font-size: 1.08rem;
 }
 
-.kitchen-primary:enabled:hover { background: var(--kitchen-red-hover); }
+.kitchen-primary:enabled:hover, .kitchen a.kitchen-primary:hover { background: var(--kitchen-red-hover); }
 .kitchen-primary:enabled:active { background: var(--color-primary-active, var(--kitchen-red-ink)); }
 
 .kitchen button:disabled {
@@ -205,6 +205,7 @@
 .kitchen-ticket-heading { padding: 13px 14px 11px; }
 .kitchen-ticket-lead { align-items: start; }
 .kitchen-ticket-lead h3 { margin: 0; font-size: 1.8rem; line-height: 1.27; font-weight: 800; }
+.kitchen-pickup-number { white-space: nowrap; }
 
 .kitchen-wait {
     flex: 0 0 auto;

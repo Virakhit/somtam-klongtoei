@@ -101,7 +101,7 @@ class SystemErrorAlertsTest extends TestCase
             'request_id' => (string) Str::uuid(),
             'items' => [['menu_item_id' => $menuItem->id, 'quantity' => 1]],
         ])->assertCreated();
-        $this->get(route('ordering.payments.show', $token))->assertOk()->assertSee('70.00')->assertDontSee('system-alerts');
+        $this->get(route('ordering.orders.index', $token))->assertOk()->assertSee('70.00')->assertDontSee('system-alerts');
         $this->get(route('ordering.payments.show', 'fixture-invalid'))->assertNotFound();
         $this->actingAs(User::factory()->create(['back_office_role' => BackOfficeRole::Employee]));
         $quote = $this->get(route('back-office.payments.index'))->assertOk()->assertDontSee('system-alerts')->viewData('quote');

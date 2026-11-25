@@ -28,10 +28,13 @@
     @enderror
 
     @if (! $cash && $quote->netSatang() > 0)
-        @if ($qrUrl)
+        @if ($qrUrl || $paymentSettings->hasBankAccount())
             <details class="payment-shop-qr">
-                <summary>แสดง QR ของร้าน <x-back-office-icon name="chevron" /></summary>
-                <x-payment-qr :quote="$quote" :qr-url="$qrUrl" />
+                <summary>
+                    {{ $qrUrl ? ($paymentSettings->hasBankAccount() ? 'แสดง QR และบัญชีรับโอน' : 'แสดง QR ของร้าน') : 'แสดงบัญชีรับโอน' }}
+                    <x-back-office-icon name="chevron" />
+                </summary>
+                <x-payment-qr :quote="$quote" :qr-url="$qrUrl" :transfer-account="$paymentSettings" />
             </details>
         @else
             <p class="payment-inline-note">ร้านยังไม่ได้ตั้ง QR ชำระเงิน พนักงานยังตรวจยอดโอนที่ได้รับแล้วหรือเลือกเงินสดได้</p>

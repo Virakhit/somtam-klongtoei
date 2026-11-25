@@ -64,18 +64,19 @@ class ShopPaymentSettingsTest extends TestCase
         }
     }
 
-    public function test_customer_checkout_supports_all_four_configurations_and_hides_bank_data_outside_a_payable_round(): void
+    public function test_staff_checkout_keeps_transfer_configurations_and_customer_history_hides_them(): void
     {
         Storage::fake('local');
         config(['payments.qr_image_path' => null]);
         $shop = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
         $round = $this->roundWithOrder();
-        $paymentUrl = route('ordering.payments.show', $round->qr_token);
+        $paymentUrl = route('back-office.payments.index', ['session' => $round->id]);
+        $historyUrl = route('ordering.orders.index', $round->qr_token);
         $qr = route('back-office.settings.payments.qr.update');
         $bank = route('back-office.settings.payments.bank.update');
         $settingsPage = route('back-office.settings.index');
 
-        $this->get($paymentUrl)->assertOk()->assertSee('ร้านยังไม่ได้ตั้ง QR ชำระเงิน')
+        $this->actingAs($shop)->get($paymentUrl)->assertOk()->assertSee('ร้านยังไม่ได้ตั้ง QR ชำระเงิน')
             ->assertDontSee('โอนเข้าบัญชีธนาคาร');
 
         $this->actingAs($shop)->post($qr, ['_method' => 'PUT', 'qr_image' => $this->image()])
@@ -87,6 +88,10 @@ class ShopPaymentSettingsTest extends TestCase
             ->assertDontSee('โอนเข้าบัญชีธนาคาร');
         $this->get($imageUrl)->assertOk()->assertHeader('Content-Type', 'image/png')
             ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->app['auth']->forgetGuards();
+        $this->get($imageUrl)->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->create())->get($imageUrl)->assertForbidden();
+        $this->actingAs($shop);
 
         $this->put($bank, ['bank_name' => self::BANK['bank_name']])
             ->assertRedirect($settingsPage.'#shop-pay-bank')
@@ -95,8 +100,8 @@ class ShopPaymentSettingsTest extends TestCase
         $this->assertSame('0012345678', ShopPaymentSetting::current()->account_number);
         $this->assertSame($stored, ShopPaymentSetting::current()->qr_image_path);
         $this->get($paymentUrl)->assertOk()->assertSee($imageUrl)->assertSee('0012345678');
-        $this->get(route('back-office.payments.index', ['session' => $round->id]))
-            ->assertOk()->assertSee($imageUrl);
+        $this->get($historyUrl)->assertOk()->assertDontSee($imageUrl)->assertDontSee('0012345678');
+        $this->get(route('ordering.orders.create', $round->qr_token))->assertOk()->assertDontSee($imageUrl)->assertDontSee('0012345678');
         $this->get(route('back-office.payments.index', ['session' => $round->id, 'method' => 'cash']))
             ->assertOk()->assertDontSee('0012345678');
 
@@ -106,8 +111,7 @@ class ShopPaymentSettingsTest extends TestCase
             ->assertDontSee('ร้านยังไม่ได้ตั้ง QR ชำระเงิน')->assertDontSee($imageUrl);
 
         $emptyRound = app(TableSessionService::class)->open(Table::create(['name' => 'โต๊ะว่าง']));
-        $this->get(route('ordering.payments.show', $emptyRound->qr_token))->assertOk()->assertDontSee('0012345678');
-        $this->get(route('ordering.orders.create', $round->qr_token))->assertOk()->assertDontSee('0012345678');
+        $this->get(route('ordering.orders.index', $emptyRound->qr_token))->assertOk()->assertDontSee('0012345678');
         $this->get(route('ordering.payments.show', str_repeat('f', 64)))->assertNotFound()->assertDontSee('0012345678');
 
         $discount = new Promotion([
@@ -137,7 +141,7 @@ class ShopPaymentSettingsTest extends TestCase
         $page = route('back-office.settings.index');
         $target = $page.'#shop-pay-qr';
         $round = $this->roundWithOrder();
-        $paymentUrl = route('ordering.payments.show', $round->qr_token);
+        $paymentUrl = route('back-office.payments.index', ['session' => $round->id]);
         $this->actingAs($admin)->post($qr, ['_method' => 'PUT', 'qr_image' => $this->image()])->assertRedirect($target);
         $previous = ShopPaymentSetting::current()->qr_image_path;
         $previousUrl = app(ShopPaymentQr::class)->url();

@@ -1,6 +1,6 @@
 @php
     $emptyMessages = [
-        'pending' => 'ออเดอร์ใหม่จาก QR และ Mobile POS จะแสดงที่นี่',
+        'pending' => 'ออเดอร์ใหม่จาก QR, Mobile POS และสั่งกลับบ้านจะแสดงที่นี่',
         'accepted' => 'ยังไม่มีออเดอร์รอเริ่มทำ',
         'preparing' => 'ยังไม่มีออเดอร์ที่กำลังทำ',
         'ready' => 'ยังไม่มีออเดอร์รอเสิร์ฟ',
@@ -23,7 +23,7 @@
                     aria-labelledby="kitchen-order-title-{{ $order->id }}">
                     <header class="kitchen-ticket-heading">
                         <div class="kitchen-ticket-lead">
-                            <h3 id="kitchen-order-title-{{ $order->id }}" data-table-name>{{ $order->tableSession->table->name }}</h3>
+                            <h3 id="kitchen-order-title-{{ $order->id }}" data-table-name>@if ($order->isPickup())กลับบ้าน <span class="kitchen-pickup-number">{{ $order->pickupNumber() }}</span>@else{{ $order->tableSession->table->name }}@endif</h3>
                             <div class="kitchen-wait" data-wait-start="{{ $order->created_at->timestamp }}" hidden>
                                 <span>ตั้งแต่สั่ง</span>
                                 <strong data-wait></strong>
@@ -31,8 +31,10 @@
                         </div>
                         <div class="kitchen-ticket-meta">
                             <span>ออเดอร์ #{{ $order->id }}</span>
-                            <span>รอบโต๊ะ #{{ $order->table_session_id }}</span>
-                            <span>{{ $order->source->label() }}</span>
+                            @unless ($order->isPickup())
+                                <span>รอบโต๊ะ #{{ $order->table_session_id }}</span>
+                                <span>{{ $order->source->label() }}</span>
+                            @endunless
                             <time datetime="{{ $order->created_at->toIso8601String() }}">สั่ง {{ $order->created_at->timezone('Asia/Bangkok')->format('d/m H:i') }} น.</time>
                         </div>
                     </header>
@@ -58,9 +60,14 @@
                     </ul>
 
                     <footer class="kitchen-ticket-action">
-                        <button class="kitchen-primary" type="button" data-next-status="{{ $status->next()->value }}" disabled
-                            @if ($status === \App\Enums\OrderStatus::Ready) aria-haspopup="dialog" @endif
-                            aria-label="{{ $lane['action'] }} #{{ $order->id }}">{{ $lane['action'] }}</button>
+                        @if ($order->isPickup() && $status === \App\Enums\OrderStatus::Ready)
+                            <a class="kitchen-primary" href="{{ route('back-office.pickups.show', $order) }}">ไปหน้ารับชำระและส่งมอบ</a>
+                        @else
+                            @php($action = $order->isPickup() && $status === \App\Enums\OrderStatus::Preparing ? 'ทำเสร็จ พร้อมรับ' : $lane['action'])
+                            <button class="kitchen-primary" type="button" data-next-status="{{ $status->next()->value }}" disabled
+                                @if ($status === \App\Enums\OrderStatus::Ready) aria-haspopup="dialog" @endif
+                                aria-label="{{ $action }} #{{ $order->id }}">{{ $action }}</button>
+                        @endif
                     </footer>
                 </article>
             @endforeach

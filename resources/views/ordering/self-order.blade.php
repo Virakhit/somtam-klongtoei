@@ -1,4 +1,5 @@
 @php
+    $pickup = $pickup ?? false;
     $somTamPhoto = asset('images/som-tam-thai.webp');
     $menuPhotos = $menu->mapWithKeys(fn ($item) => [
         $item->id => $item->imageUrl() ?? ($item->name === 'ส้มตำไทย' ? $somTamPhoto : null),
@@ -7,26 +8,42 @@
     $orderedMenu = $categories->flatten(1)->sortByDesc(fn ($item) => $menuPhotos->get($item->id) !== null);
 @endphp
 
-<x-back-office-layout title="สั่งอาหาร" body-class="self-order-body">
+<x-back-office-layout :title="$pickup ? 'สั่งกลับบ้าน' : 'สั่งอาหาร'" body-class="self-order-body">
     <x-slot:head>
         @vite('resources/css/app.css')
+        @if ($pickup)
+            <link rel="stylesheet" href="{{ asset('css/takeaway.css') }}">
+        @else
+            @include('ordering.service-call-assets')
+        @endif
         <script src="{{ asset('js/self-order.js') }}" defer></script>
     </x-slot:head>
 
-    <div class="self-order" data-self-order data-round="{{ $tableSession->id }}" data-attempt-scope="{{ $attemptScope }}"
+    <div class="self-order" data-self-order data-round="{{ $pickup ? 'pickup' : $tableSession->id }}" data-attempt-scope="{{ $attemptScope }}"
+        @if ($pickup) data-pickup @endif
         @if ($previousDraftScope) data-previous-draft-scope="{{ $previousDraftScope }}" @endif
         data-orders-url="{{ $ordersUrl }}">
         @include('ordering.self-order-header')
-        @include('ordering.self-order-navigation', ['token' => $tableSession->qr_token, 'active' => 'menu'])
+        @unless ($pickup)
+            @include('ordering.self-order-navigation', ['token' => $tableSession->qr_token, 'active' => 'menu'])
+        @endunless
 
         <main class="so-wrap so-page" id="so-main">
             <header class="so-page-heading so-menu-hero">
                 @if ($menu->isNotEmpty())
                     <img src="{{ $somTamPhoto }}" alt="ส้มตำไทย" width="768" height="512" fetchpriority="high" decoding="async">
                 @endif
-                <h1>เมนูอาหาร</h1>
+                <h1>{{ $pickup ? 'สั่งกลับบ้าน' : 'เมนูอาหาร' }}</h1>
             </header>
 
+            @if ($pickup)
+                <div class="pickup-intro">
+                    <p><strong>รับและชำระที่ร้าน</strong> สั่งอาหารแล้วใช้เลขรับอาหารเพื่อติดตามได้จากหน้านี้</p>
+                    @if ($ordersUrl)
+                        <a class="so-secondary" href="{{ $ordersUrl }}">ติดตามออเดอร์ล่าสุด</a>
+                    @endif
+                </div>
+            @else
             @guest
                 <section class="so-membership" aria-label="สมาชิกของร้าน">
                     <div>
@@ -43,14 +60,17 @@
                     <a class="so-link" href="{{ route('customer.orders.index', absolute: false) }}"><x-back-office-icon name="user" /> ประวัติออเดอร์สมาชิก</a>
                 </div>
             @endguest
+            @endif
 
             <p class="so-feedback" role="status" tabindex="-1" data-feedback @if (! session('order_notice')) hidden @endif>{{ session('order_notice') }}</p>
-            <div class="so-error" data-closed hidden>
-                <p role="alert" tabindex="-1" data-closed-message>รอบโต๊ะนี้ปิดแล้ว กรุณาขอ QR ของรอบปัจจุบันจากพนักงาน</p>
-                <a class="so-link" href="{{ route('ordering.tables.resolve', $tableSession->qr_token, absolute: false) }}">ดูวิธีเปิดเมนูใหม่</a>
-            </div>
+            @unless ($pickup)
+                <div class="so-error" data-closed hidden>
+                    <p role="alert" tabindex="-1" data-closed-message>รอบโต๊ะนี้ปิดแล้ว กรุณาขอ QR ของรอบปัจจุบันจากพนักงาน</p>
+                    <a class="so-link" href="{{ route('ordering.tables.resolve', $tableSession->qr_token, absolute: false) }}">ดูวิธีเปิดเมนูใหม่</a>
+                </div>
+            @endunless
             <span class="sr-only" role="status" data-cart-announcement></span>
-            <noscript><p class="so-error">เปิด JavaScript ในเบราว์เซอร์เพื่อเลือกอาหารและส่งออเดอร์ หรือแจ้งพนักงานเพื่อสั่งที่โต๊ะ</p></noscript>
+            <noscript><p class="so-error">เปิด JavaScript ในเบราว์เซอร์เพื่อเลือกอาหารและส่งออเดอร์{{ $pickup ? '' : ' หรือแจ้งพนักงานเพื่อสั่งที่โต๊ะ' }}</p></noscript>
 
             @if ($menu->isNotEmpty())
                 <div class="so-filters">
@@ -67,12 +87,12 @@
                 </div>
             @endif
 
-            @includeWhen(auth()->user()?->back_office_role === null, 'ordering.menu-highlights')
+            @includeWhen(! $pickup && auth()->user()?->back_office_role === null, 'ordering.menu-highlights')
 
             <section class="so-catalog" aria-labelledby="so-menu-title">
                 <header class="so-section-heading">
                     <h2 id="so-menu-title" data-menu-heading tabindex="-1">อาหารทั้งหมด</h2>
-                    @include('ordering.reviews.menu-link')
+                    @includeWhen(! $pickup, 'ordering.reviews.menu-link')
                 </header>
                 <div class="so-product-grid" data-products>
                     @foreach ($orderedMenu as $item)
@@ -80,7 +100,7 @@
                     @endforeach
                 </div>
                 @if ($menu->isEmpty())
-                    <p class="so-empty"><strong>ขณะนี้ยังไม่มีเมนูที่เปิดขาย</strong><span>สอบถามอาหารที่สั่งได้กับพนักงานที่โต๊ะ</span></p>
+                    <p class="so-empty"><strong>ขณะนี้ยังไม่มีเมนูที่เปิดขาย</strong><span>{{ $pickup ? 'กลับมาตรวจเมนูอีกครั้งภายหลัง' : 'สอบถามอาหารที่สั่งได้กับพนักงานที่โต๊ะ' }}</span></p>
                 @else
                     <div class="so-empty" data-no-results hidden>
                         <strong>ไม่พบเมนูที่ตรงกับการค้นหา</strong>
@@ -143,7 +163,7 @@
                 <header class="so-cart-header">
                     <div>
                         <h2 id="so-cart-title">ตะกร้าอาหาร</h2>
-                        <p>ส่งอาหารไปที่ {{ $tableSession->table->name }}</p>
+                        <p>{{ $pickup ? 'รับอาหารและชำระเงินที่ร้าน' : 'ส่งอาหารไปที่ '.$tableSession->table->name }}</p>
                     </div>
                     <button class="so-close" type="button" data-close-dialog aria-label="ปิดตะกร้า">×</button>
                 </header>
@@ -156,7 +176,7 @@
                 </div>
                 <p class="so-error so-sheet-error" role="alert" tabindex="-1" data-cart-error hidden></p>
                 <div class="so-cart-footer">
-                    <div class="so-cart-summary"><span>ยอดอาหารก่อนส่วนลด</span><strong data-cart-total>฿0</strong></div>
+                    <div class="so-cart-summary"><span>{{ $pickup ? 'ยอดอาหารที่ชำระที่ร้าน' : 'ยอดอาหารก่อนส่วนลด' }}</span><strong data-cart-total>฿0</strong></div>
                     <button class="so-primary" type="submit" data-submit disabled>ยืนยันส่งออเดอร์</button>
                 </div>
             </form>

@@ -57,6 +57,7 @@ function initMenu(root) {
     const attemptKey = 'self-order-attempt:' + root.dataset.round + ':' + root.dataset.attemptScope;
     const draftKey = attemptKey + ':draft';
     const historyUrl = root.dataset.ordersUrl;
+    const pickup = root.hasAttribute('data-pickup');
     const lineKey = (itemId, optionIds = []) => JSON.stringify([itemId, optionIds]);
     const lines = new Map();
     const saved = readSession(attemptKey);
@@ -280,7 +281,6 @@ function initMenu(root) {
         lines.clear();
         writeSession(draftKey, null);
         find('[data-closed]').hidden = false;
-        find('[data-payment-link]').hidden = true;
         if (productDialog.open) productDialog.close();
         if (cartDialog.open) cartDialog.close();
         message(cartError);
@@ -316,7 +316,7 @@ function initMenu(root) {
                 window.location.replace(thanks);
                 return;
             }
-            if (response.status === 404) return closeRound();
+            if (response.status === 404 && !pickup) return closeRound();
 
             if (response.status === 419) {
                 message(cartError, 'กรุณารีเฟรชหน้าสั่งอาหาร แล้วกดตรวจผลคำขอเดิม', true);
@@ -343,12 +343,16 @@ function initMenu(root) {
                 throw new Error('Order outcome could not be verified');
             }
 
+            const destination = pickup ? result.status_url : historyUrl;
+            if (typeof destination !== 'string' || !destination.startsWith('/') || destination.startsWith('//')) {
+                throw new Error('Order status address is unavailable');
+            }
             saveAttempt(null);
             lines.clear();
             cartForm.elements.request_id.value = newRequestId();
             cartDialog.close();
-            writeSession('self-order-success:' + historyUrl, { id: result.id });
-            window.location.assign(historyUrl);
+            if (!pickup) writeSession('self-order-success:' + historyUrl, { id: result.id });
+            window.location.assign(destination);
         } catch {
             message(cartError, 'ยังยืนยันไม่ได้ว่าออเดอร์ถึงร้านหรือยัง กดตรวจผลเพื่อส่งคำขอเดิมโดยไม่สร้างออเดอร์ซ้ำ', true);
         } finally {
@@ -484,6 +488,7 @@ function initMenu(root) {
 function initHistory(root) {
     const content = root.querySelector('[data-order-history-content]');
     const summary = root.querySelector('[data-history-summary]');
+    const promotion = root.querySelector('[data-history-promotion]');
     const total = summary.querySelector('[data-history-total]');
     const toolbar = root.querySelector('[data-history-toolbar]');
     const refresh = root.querySelector('[data-refresh]');
@@ -556,7 +561,7 @@ function initHistory(root) {
                 message(error);
                 summary.hidden = true;
                 toolbar.hidden = true;
-                root.querySelector('[data-payment-link]').hidden = true;
+                if (promotion) promotion.hidden = true;
                 const notice = root.querySelector('[data-history-closed]');
                 notice.hidden = false;
                 notice.querySelector('[role="alert"]').focus();
@@ -567,6 +572,17 @@ function initHistory(root) {
             const incoming = page.querySelector('[data-order-history-content]');
             const incomingTotal = page.querySelector('[data-history-total]');
             if (!incoming || !incomingTotal) throw new Error('Missing order history');
+            const incomingPromotion = page.querySelector('[data-history-promotion]');
+            const choice = promotion?.querySelector('select');
+            const hasUnsavedChoice = choice && choice.value !== (choice.querySelector('[selected]')?.value ?? '');
+            if (promotion && incomingPromotion && !hasUnsavedChoice
+                && !promotion.contains(document.activeElement) && !promotion.querySelector('#promotion-error')) {
+                const terms = incomingPromotion.querySelector('details');
+                if (terms) terms.open = promotion.querySelector('details')?.open ?? false;
+                if (incomingPromotion.innerHTML !== promotion.innerHTML) {
+                    promotion.replaceChildren(...incomingPromotion.childNodes);
+                }
+            }
             if (incoming.innerHTML !== content.innerHTML) {
                 const active = content.contains(document.activeElement) ? document.activeElement : null;
                 const activeOrder = active?.closest('.so-history-order')?.id;

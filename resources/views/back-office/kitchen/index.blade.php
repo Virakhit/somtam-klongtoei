@@ -11,7 +11,7 @@
                 <img src="{{ asset('images/somtam-jim-jum-mark.webp') }}" width="52" height="52" alt="">
                 <div>
                     <h1>จอครัว</h1>
-                    <p>คิวรวมทุกโต๊ะ</p>
+                    <p>คิวออเดอร์หน้าร้านและกลับบ้าน</p>
                 </div>
             </div>
             <a class="kitchen-control" data-back-office href="{{ route(auth()->user()->back_office_role->dashboardRoute()) }}">

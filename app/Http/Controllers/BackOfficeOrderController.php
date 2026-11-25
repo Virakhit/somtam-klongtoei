@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\TableSession;
 use App\Services\MenuCatalog;
 use App\Services\OrderService;
+use App\Services\PendingOrderNotifications;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,13 +17,14 @@ use Illuminate\View\View;
 
 class BackOfficeOrderController extends Controller
 {
-    public function index(Request $request, OrderService $orders): View
+    public function index(Request $request, OrderService $orders, PendingOrderNotifications $notifications): View
     {
-        $rounds = TableSession::query()->with('table')->orderByDesc('id');
+        $rounds = TableSession::query()->forTables()->with('table')->orderByDesc('id');
         $sessionId = $request->integer('table_session_id');
         $session = $sessionId
             ? (clone $rounds)->findOrFail($sessionId)
             : ((clone $rounds)->open()->first() ?? (clone $rounds)->first());
+        $focusedOrder = $request->integer('new_order');
 
         return view('back-office.orders.index', [
             'rounds' => $rounds->paginate(12, pageName: 'rounds_page')->withQueryString(),
@@ -30,21 +32,23 @@ class BackOfficeOrderController extends Controller
             'orders' => $session === null ? null : Order::query()
                 ->where('table_session_id', $session->id)
                 ->with(['items', 'placedBy:id,name,username'])
+                ->when($focusedOrder > 0, fn ($query) => $query->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$focusedOrder]))
                 ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [OrderStatus::Pending->value])
                 ->orderByDesc('id')
                 ->paginate(15, pageName: 'orders_page')->withQueryString(),
             'subtotalSatang' => $session === null ? 0 : $orders->subtotalSatang($session->id),
-            'notification' => $this->pendingSummary(),
+            'notification' => $notifications->summary(),
         ]);
     }
 
-    public function notifications(): JsonResponse
+    public function notifications(PendingOrderNotifications $notifications): JsonResponse
     {
-        return response()->json($this->pendingSummary(), headers: ['Cache-Control' => 'private, no-store']);
+        return response()->json($notifications->summary(), headers: ['Cache-Control' => 'private, no-store']);
     }
 
     public function create(TableSession $tableSession, MenuCatalog $catalog): View
     {
+        abort_if($tableSession->isPickup(), 404);
         abort_if($tableSession->closed_at !== null, 409, 'รอบโต๊ะนี้ปิดแล้ว');
 
         return view('orders.compose', [
@@ -87,32 +91,24 @@ class BackOfficeOrderController extends Controller
             return response()->json(['changed' => $changed]);
         }
 
-        return to_route('back-office.orders.index', ['table_session_id' => $order->table_session_id])
-            ->with('order_notice', 'ออเดอร์ #'.$order->id.' '.$target->label());
+        $notice = $order->isPickup()
+            ? $order->pickupNumber().' '.$target->pickupLabel()
+            : 'ออเดอร์ #'.$order->id.' '.$target->label();
+
+        return $this->backToOrder($order)->with('order_notice', $notice);
     }
 
     public function cancel(Request $request, Order $order, OrderService $orders): RedirectResponse
     {
         $orders->cancel($order, $request->user());
 
-        return to_route('back-office.orders.index', ['table_session_id' => $order->table_session_id])
-            ->with('order_notice', 'ยกเลิกออเดอร์ #'.$order->id.' แล้ว');
+        return $this->backToOrder($order)->with('order_notice', 'ยกเลิกออเดอร์ #'.$order->id.' แล้ว');
     }
 
-    /** @return array{count: int, latest_url: ?string} */
-    private function pendingSummary(): array
+    private function backToOrder(Order $order): RedirectResponse
     {
-        $pending = Order::query()->where('status', OrderStatus::Pending->value)
-            ->whereHas('tableSession', fn ($query) => $query->open());
-        $count = (clone $pending)->count();
-        $latest = $count === 0 ? null : $pending->latest('id')->first(['id', 'table_session_id']);
-
-        return [
-            'count' => $count,
-            'latest_url' => $latest === null ? null : route('back-office.orders.index', [
-                'table_session_id' => $latest->table_session_id,
-                'new_order' => $latest->id,
-            ]).'#order-'.$latest->id,
-        ];
+        return $order->isPickup()
+            ? to_route('back-office.pickups.show', $order)
+            : to_route('back-office.orders.index', ['table_session_id' => $order->table_session_id]);
     }
 }

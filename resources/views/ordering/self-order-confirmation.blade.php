@@ -10,7 +10,7 @@
             <h2 id="so-confirmation-heading" tabindex="-1">ส่งออเดอร์แล้ว</h2>
             <p class="so-confirmation-reference" data-confirmation-reference>
                 @if ($recentOrder)
-                    ออเดอร์ #{{ $recentOrder->id }} · ยอดอาหาร ฿{{ number_format($recentOrder->total_satang / 100, 2) }}
+                    ออเดอร์ #{{ $recentOrder->id }} · ยอดอาหาร ฿{{ number_format($recentOrder->history_order_satang / 100, 2) }}
                 @endif
             </p>
         </div>

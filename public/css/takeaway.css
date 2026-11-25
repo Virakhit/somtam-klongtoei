@@ -1,0 +1,134 @@
+.pickup-page, .pickup-intro {
+    --pickup-ink: var(--color-ink, #1e1e1e);
+    --pickup-muted: var(--color-ink-muted, #4b5563);
+    --pickup-paper: var(--color-surface, #fff);
+    --pickup-line: var(--color-divider, #e5e7eb);
+    --pickup-red: var(--color-primary, #c73232);
+    --pickup-red-hover: var(--color-primary-hover, #a61f1f);
+    --pickup-green: var(--color-secondary, #1f6b43);
+    --pickup-green-dark: var(--color-on-category, #0e4d2d);
+    --pickup-tint: var(--color-category, #e8f7ed);
+    --pickup-selected: var(--color-category-selected, #c6ebd1);
+    color: var(--pickup-ink);
+}
+
+.pickup-intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--pickup-line);
+    border-radius: 12px;
+    background: var(--pickup-paper);
+}
+.pickup-intro strong { color: var(--pickup-green-dark); }
+.pickup-intro p { margin: 0; }
+.pickup-page { display: grid; align-content: start; gap: 12px; width: 100%; margin-inline: auto; }
+.pickup-customer { max-width: 38rem; padding: 18px 16px 28px; }
+.pickup-staff { max-width: 69rem; }
+.pickup-page h1 { font-size: 1.6rem; line-height: 1.35; }
+.pickup-page h2 { margin: 0; font-size: 1.14rem; }
+.pickup-heading, .pickup-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pickup-heading { justify-content: space-between; }
+.pickup-card {
+    min-width: 0;
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--pickup-line);
+    border-radius: 16px;
+    background: var(--pickup-paper);
+}
+.pickup-pass { justify-items: center; text-align: center; padding-block: 20px; }
+.pickup-pass h1 { margin-block-end: 3px; }
+.pickup-pass .pickup-code { font-size: 2rem; line-height: 1.15; color: var(--pickup-green-dark); }
+.pickup-code, .pickup-total, .pickup-details, .pickup-queue { font-variant-numeric: tabular-nums; }
+.pickup-muted, .pickup-queue small, .pickup-items small { color: var(--pickup-muted); }
+.pickup-state {
+    display: inline-block;
+    padding: 4px 9px;
+    border-radius: 8px;
+    color: var(--pickup-green-dark);
+    background: var(--pickup-tint);
+    font-weight: 700;
+}
+[data-pickup-status="pending"] .pickup-state {
+    color: var(--pickup-ink);
+    background: color-mix(in srgb, var(--color-accent, #f2c94c) 23%, white);
+}
+[data-pickup-status="cancelled"] .pickup-state { color: var(--color-error-ink, #7a1212); background: var(--color-error-surface, #fdecec); }
+[data-pickup-status="served"] .pickup-handoff-note, [data-pickup-status="cancelled"] .pickup-handoff-note { display: none; }
+.pickup-page :is(.pickup-items, .pickup-queue, .pickup-details) { padding: 0; margin: 0; list-style: none; }
+.pickup-items li, .pickup-details > div, .pickup-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    padding-block: 7px;
+    border-bottom: 1px solid var(--pickup-line);
+}
+.pickup-items small, .pickup-queue small { display: block; }
+.pickup-items li > span { flex-shrink: 0; }
+.pickup-details dd { margin: 0; text-align: end; overflow-wrap: anywhere; }
+.pickup-total { font-size: 1.08rem; }
+.pickup-total strong { color: var(--pickup-green-dark); }
+.pickup-queue li + li { border-top: 1px solid var(--pickup-line); }
+.pickup-queue a {
+    display: grid;
+    grid-template-columns: minmax(68px, 1fr) auto 20px;
+    align-items: center;
+    gap: 8px;
+    min-height: 54px;
+    padding: 8px 4px;
+    border-radius: 8px;
+    color: var(--pickup-ink);
+    text-decoration: none;
+}
+.pickup-queue a:hover { background: var(--pickup-tint); }
+.pickup-queue a > div:nth-child(2) { text-align: end; }
+.pickup-queue svg { color: var(--pickup-green); }
+.pickup-workspace, .pickup-form { display: grid; align-items: start; gap: 12px; }
+.pickup-form label { display: grid; gap: 4px; font-weight: 650; }
+.pickup-form :is(input, select) {
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 1px solid var(--pickup-muted);
+    border-radius: 12px;
+    background: var(--pickup-paper);
+    color: var(--pickup-ink);
+    font: inherit;
+}
+.pickup-page .pickup-button {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 12px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    text-align: center;
+    text-decoration: none;
+    font: inherit;
+    font-weight: 700;
+}
+.pickup-page .pickup-button--primary { background: var(--pickup-red); color: white; }
+.pickup-page .pickup-button--primary:hover { background: var(--pickup-red-hover); }
+.pickup-page .pickup-button--secondary { border-color: var(--pickup-green); background: var(--pickup-paper); color: var(--pickup-green); }
+.pickup-page .pickup-button--secondary:hover { background: var(--pickup-tint); }
+.pickup-page .pickup-button[aria-current] { background: var(--pickup-selected); color: var(--pickup-green-dark); }
+.pickup-page :focus-visible { outline: 2px solid var(--pickup-green); outline-offset: 2px; }
+.pickup-feedback, .pickup-error { padding: 8px 12px; border-radius: 12px; }
+.pickup-feedback { color: var(--pickup-green-dark); background: var(--pickup-tint); }
+.pickup-error { color: var(--color-error-ink, #7a1212); background: var(--color-error-surface, #fdecec); }
+.pickup-cancel summary { display: flex; align-items: center; width: max-content; min-height: 44px; cursor: pointer; color: #a61f1f; }
+.pickup-cancel form { display: grid; gap: 8px; justify-items: start; padding-block: 8px; }
+.pickup-pagination { display: flex; justify-content: end; }
+.pickup-pagination nav { display: flex; align-items: center; gap: 10px; }
+.pickup-pagination a { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (min-width: 1100px) {
+    .pickup-workspace { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+}

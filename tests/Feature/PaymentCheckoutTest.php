@@ -117,12 +117,12 @@ class PaymentCheckoutTest extends TestCase
         ]);
         $this->assertDatabaseHas('table_sessions', ['id' => $session->id, 'closed_at' => $timestamp]);
         $this->assertNull($session->table->activeSession()->first());
-        $this->get(route('ordering.payments.show', $token))->assertNotFound();
+        $this->get(route('ordering.payments.show', $token))->assertRedirect(route('ordering.orders.thanks', $token));
         $this->get($this->index($session))->assertOk()->assertSee('23/11/2026 17:15')->assertSee($employee->name);
 
         $next = app(TableSessionService::class)->open($session->table);
         $this->assertNotSame($session->id, $next->id);
-        $this->get(route('ordering.payments.show', $next->qr_token))->assertOk()->assertDontSee('75.55');
+        $this->get(route('ordering.orders.index', $next->qr_token))->assertOk()->assertDontSee('75.55');
         $this->post(route('back-office.payments.confirm', $session), $input)->assertSessionHasErrors('checkout');
         $this->assertDatabaseCount('payments', 1);
         $this->assertDatabaseHas('table_sessions', ['id' => $next->id, 'closed_at' => null]);
@@ -151,10 +151,11 @@ class PaymentCheckoutTest extends TestCase
         $formerStaff->delete();
         $this->assertNull($legacy->refresh()->placed_by);
 
-        $public = $this->get(route('ordering.payments.show', $round->qr_token))
+        $public = $this->get(route('ordering.orders.index', $round->qr_token))
             ->assertOk()->assertDontSee($recorder->name)->assertDontSee($recorder->email)
             ->assertDontSee($cashier->name)->assertDontSee('ผู้บันทึกออเดอร์');
-        $this->assertTrue($public->viewData('quote')->orders->every(fn (Order $order) => ! $order->relationLoaded('placedBy')));
+        $this->assertTrue($public->viewData('orders')->sole()->is($qr));
+        $this->assertFalse($public->viewData('orders')->sole()->relationLoaded('placedBy'));
 
         $this->actingAs($cashier);
         $assertOrderLabels = fn ($page) => $page->assertOk()
@@ -307,7 +308,7 @@ class PaymentCheckoutTest extends TestCase
         $this->assertDatabaseHas('table_sessions', ['id' => $session->id, 'closed_at' => null]);
     }
 
-    public function test_customer_checkout_uses_only_the_current_qr_token_and_handles_an_unset_qr(): void
+    public function test_legacy_payment_redirects_to_the_original_round_history_without_leaking_checkout_data(): void
     {
         config(['payments.qr_image_path' => null]);
         $session = $this->openTable('โต๊ะหน้าร้าน');
@@ -316,13 +317,16 @@ class PaymentCheckoutTest extends TestCase
         $this->order($other, 13800, 'ต้มแซ่บ');
 
         $this->get(route('ordering.payments.show', ['token' => $session->qr_token, 'session' => $other->id]))
+            ->assertRedirect(route('ordering.orders.index', $session->qr_token))->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->get(route('ordering.orders.index', $session->qr_token))
             ->assertOk()->assertHeader('Referrer-Policy', 'no-referrer')
             ->assertHeader('Cache-Control', 'no-store, private')
-            ->assertSee('โต๊ะหน้าร้าน')->assertSee('79.00 บาท')->assertSee('ร้านยังไม่ได้ตั้ง QR ชำระเงิน')
-            ->assertSeeInOrder(['รายการอาหาร', 'ส้มตำไทย', '×1', '79.00 บาท'])
-            ->assertDontSee('ต้มแซ่บ')
+            ->assertSee('โต๊ะหน้าร้าน')->assertSee('1 × ส้มตำไทย')->assertSee('฿79.00')
+            ->assertDontSee('ต้มแซ่บ')->assertDontSee('ดูยอดชำระทั้งโต๊ะ')->assertDontSee('บันทึกภาพ QR')
             ->assertDontSee('โต๊ะริมหน้าต่าง')->assertDontSee('138.00 บาท')->assertDontSee($other->qr_token);
-        $this->get(route('ordering.payments.show', (string) $other->id))->assertNotFound();
+        $this->get(route('ordering.payments.show', (string) $other->id))->assertNotFound()
+            ->assertHeader('Referrer-Policy', 'no-referrer')->assertHeader('Cache-Control', 'no-store, private');
         $this->post(route('ordering.payments.promotion', str_repeat('a', 64)), ['promotion_id' => null])->assertNotFound();
         $this->assertDatabaseCount('payments', 0);
     }
@@ -340,8 +344,8 @@ class PaymentCheckoutTest extends TestCase
 
             $session = $this->openTable('โต๊ะ QR');
             $this->order($session, 12500);
-            $this->get(route('ordering.payments.show', $session->qr_token))
-                ->assertOk()->assertSee('src="/checkout.png"', false)->assertSee('125.00 บาทในแอปธนาคาร')
+            $this->get(route('ordering.orders.index', $session->qr_token))
+                ->assertOk()->assertDontSee('src="/checkout.png"', false)->assertDontSee('125.00 บาทในแอปธนาคาร')
                 ->assertDontSee('name="received_baht"', false)->assertDontSee('data-keypad', false);
 
             foreach (BackOfficeRole::cases() as $role) {
@@ -366,12 +370,12 @@ class PaymentCheckoutTest extends TestCase
         $this->order($session, 15000);
         $this->order($other, 10000);
         $promotion = $this->promotion('ลดสิบบาท');
-        $customerUrl = route('ordering.payments.show', $session->qr_token);
+        $customerUrl = route('ordering.orders.index', $session->qr_token);
 
         $this->post(route('ordering.payments.promotion', $session->qr_token), ['promotion_id' => $promotion->id, 'table_session_id' => $other->id])
             ->assertRedirect($customerUrl)->assertStatus(303);
-        $this->get($customerUrl)->assertOk()->assertSee('140.00 บาท');
-        $this->get(route('ordering.payments.show', $other->qr_token))->assertOk()->assertSee('100.00 บาท')->assertDontSee('90.00 บาท');
+        $this->get($customerUrl)->assertOk()->assertSee('ส่วนลด 10.00 บาท')->assertDontSee('140.00 บาท');
+        $this->get(route('ordering.orders.index', $other->qr_token))->assertOk()->assertSee('฿100.00')->assertDontSee('ส่วนลด 10.00 บาท');
         $this->assertDatabaseCount('payments', 0);
 
         $staff = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
@@ -387,7 +391,7 @@ class PaymentCheckoutTest extends TestCase
         $session = $this->openTable('โต๊ะโปรหมดอายุ');
         $this->order($session, 15000);
         $promotion = $this->promotion('ลดเฉพาะช่วงนี้');
-        $this->post(route('ordering.payments.promotion', $session->qr_token), ['promotion_id' => $promotion->id])->assertSessionHasNoErrors();
+        $this->post(route('ordering.orders.promotion', $session->qr_token), ['promotion_id' => $promotion->id])->assertSessionHasNoErrors();
 
         $shop = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
         $quote = $this->actingAs($shop)->get($this->index($session))->assertSee('140.00 บาท')->viewData('quote');

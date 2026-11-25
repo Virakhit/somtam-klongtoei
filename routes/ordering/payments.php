@@ -1,9 +1,10 @@
 <?php
 
-use App\Http\Controllers\Ordering\CustomerPaymentController;
+use App\Http\Controllers\Ordering\OrderPromotionController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('order/{token}/payment')->group(function () {
-    Route::get('/', [CustomerPaymentController::class, 'show'])->name('ordering.payments.show');
-    Route::post('/promotion', [CustomerPaymentController::class, 'selectPromotion'])->name('ordering.payments.promotion');
+Route::controller(OrderPromotionController::class)->prefix('order/{token}')->group(function () {
+    Route::get('/payment', 'redirectLegacyPayment')->name('ordering.payments.show');
+    Route::post('/payment/promotion', 'selectPromotion')->name('ordering.payments.promotion');
+    Route::post('/orders/promotion', 'selectPromotion')->name('ordering.orders.promotion');
 });

@@ -4,15 +4,13 @@ namespace App\Http\Controllers\Ordering;
 
 use App\Http\Controllers\Controller;
 use App\Services\Payments\CheckoutService;
-use App\Services\Payments\ShopPaymentQr;
-use App\Services\Promotions\PromotionService;
 use App\Services\TableSessionService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-class CustomerPaymentController extends Controller
+class OrderPromotionController extends Controller
 {
     private const TOKEN_HEADERS = ['Cache-Control' => 'no-store, private', 'Referrer-Policy' => 'no-referrer'];
 
@@ -23,21 +21,13 @@ class CustomerPaymentController extends Controller
         private CheckoutService $checkout,
     ) {}
 
-    public function show(string $token, ShopPaymentQr $qr, PromotionService $promotions): Response
+    public function redirectLegacyPayment(string $token): Response
     {
-        $session = $this->sessions->resolveToken($token);
+        $session = $this->sessions->resolveRoundForReview($token);
         abort_if($session === null, 404, self::INVALID_ROUND, self::TOKEN_HEADERS);
 
-        $quote = $this->checkout->quote($session, withOrders: true);
-        abort_if($quote === null, 404, self::INVALID_ROUND, self::TOKEN_HEADERS);
-
-        return response()->view('ordering.payments.show', [
-            'token' => $token,
-            'tableName' => $session->table->name,
-            'quote' => $quote,
-            'qrUrl' => $qr->url(),
-            'promotions' => $quote->orderCount > 0 ? $promotions->available($quote->subtotalSatang) : collect(),
-        ], headers: self::TOKEN_HEADERS);
+        return to_route($session->closed_at === null ? 'ordering.orders.index' : 'ordering.orders.thanks', $token,
+            headers: self::TOKEN_HEADERS);
     }
 
     public function selectPromotion(Request $request, string $token): Response
@@ -45,7 +35,7 @@ class CustomerPaymentController extends Controller
         $session = $this->sessions->resolveToken($token);
         abort_if($session === null, 404, self::INVALID_ROUND, self::TOKEN_HEADERS);
 
-        $redirect = redirect()->route('ordering.payments.show', $token, 303)->withHeaders(self::TOKEN_HEADERS);
+        $redirect = redirect()->route('ordering.orders.index', $token, 303)->withHeaders(self::TOKEN_HEADERS);
 
         try {
             $input = $request->validate(['promotion_id' => ['present', 'nullable', 'integer', 'min:1']], [

@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Promotion;
 use App\Models\Table;
 use App\Models\User;
+use App\Services\Payments\CheckoutService;
 use App\Services\TableSessionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,24 +41,32 @@ class PromotionCheckoutTest extends TestCase
         $at = CarbonImmutable::now('UTC');
         $fixed = $this->promotion($at, 'ลด 10 บาท', 'fixed', 1000);
         $percent = $this->promotion($at, 'ลด 15%', 'percent', 1500);
-        $show = route('ordering.payments.show', $first->qr_token);
-        $select = route('ordering.payments.promotion', $first->qr_token);
-        $otherShow = route('ordering.payments.show', $second->qr_token);
+        $show = route('ordering.orders.index', $first->qr_token);
+        $select = route('ordering.orders.promotion', $first->qr_token);
+        $otherShow = route('ordering.orders.index', $second->qr_token);
 
-        $this->get($show)->assertOk()->assertSee($fixed->name)->assertSee($percent->name);
+        $this->get($show)->assertOk()->assertSee($fixed->name)->assertSee($percent->name)
+            ->assertSee('ยอดสั่งขั้นต่ำ 150.00 บาท')->assertSee('ลด 15.00%')->assertDontSee('฿200.00');
         $this->get($otherShow)->assertOk()->assertDontSee($fixed->name)->assertDontSee($percent->name);
-        $this->post(route('ordering.payments.promotion', $second->qr_token), [
+        $this->post(route('ordering.orders.promotion', $second->qr_token), [
             'promotion_id' => $percent->id,
             'table_session_id' => $first->id,
             'subtotal_satang' => 20000,
         ])->assertRedirect($otherShow)->assertSessionHasErrors('promotion_id');
         $this->assertDatabaseCount('payment_checkout_promotions', 0);
 
-        $this->post($select, ['promotion_id' => $fixed->id])->assertRedirect($show);
+        $this->post($select, ['promotion_id' => $fixed->id])->assertRedirect($show)
+            ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->get($show)->assertOk()->assertViewHas('selectedPromotionId', $fixed->id)->assertSee('ส่วนลด 10.00 บาท');
         $this->post($select, ['promotion_id' => $percent->id, 'discount_satang' => 20000])->assertRedirect($show);
+        $this->get($show)->assertOk()->assertViewHas('selectedPromotionId', $percent->id)->assertSee('ส่วนลด 30.00 บาท');
+        $this->post($select, ['promotion_id' => ''])->assertRedirect($show);
+        $this->assertDatabaseCount('payment_checkout_promotions', 0);
+        $this->get($show)->assertOk()->assertViewHas('selectedPromotionId', null);
+        $this->post(route('ordering.payments.promotion', $first->qr_token), ['promotion_id' => $percent->id])->assertRedirect($show)->assertStatus(303);
         $this->assertDatabaseCount('payment_checkout_promotions', 1);
 
-        $quote = $this->get($show)->assertOk()->viewData('quote');
+        $quote = app(CheckoutService::class)->quote($first);
         $this->assertSame($percent->id, $quote->promotionId);
         $this->assertSame(3000, $quote->discountSatang);
         $this->assertSame(17000, $quote->netSatang());

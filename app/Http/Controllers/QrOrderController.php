@@ -4,14 +4,20 @@ namespace App\Http\Controllers;
 
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\TableSession;
 use App\Services\GuestOrderOwnership;
 use App\Services\MenuCatalog;
 use App\Services\OrderService;
+use App\Services\Payments\CheckoutService;
+use App\Services\Promotions\PromotionService;
 use App\Services\Reviews\OrderClaim;
 use App\Services\TableSessionService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
@@ -52,7 +58,6 @@ class QrOrderController extends Controller
             'requestId' => (string) Str::uuid(),
             'submitUrl' => route('ordering.orders.store', ['token' => $token], absolute: false),
             'ordersUrl' => route('ordering.orders.index', ['token' => $token], absolute: false),
-            'paymentUrl' => route('ordering.payments.show', ['token' => $token], absolute: false),
         ]);
     }
 
@@ -79,26 +84,33 @@ class QrOrderController extends Controller
         return to_route('customer.'.$action);
     }
 
-    public function index(Request $request, string $token, TableSessionService $sessions): Response|View
+    public function index(Request $request, string $token, TableSessionService $sessions, CheckoutService $checkout, PromotionService $promotions): Response|View
     {
         $session = $sessions->resolveRoundForReview($token);
         if ($session === null) {
             return response('', 404);
         }
-        if ($session->closed_at !== null) {
+        $history = $session->closed_at === null ? DB::transaction(function () use ($session, $checkout, $promotions): ?array {
+            // Keep the round's shared checkout lock while reading the guest's rows and their totals.
+            $quote = $checkout->quote($session);
+            if ($quote === null) {
+                return null;
+            }
+
+            return [
+                'orders' => $this->historyOrders($session),
+                'availablePromotions' => $quote->orderCount > 0 ? $promotions->available($quote->subtotalSatang) : collect(),
+                'selectedPromotionId' => $quote->promotionId,
+                'selectedPromotionName' => $quote->promotionName,
+                'promotionDiscountSatang' => $quote->discountSatang,
+            ];
+        }, 5) : null;
+
+        if ($history === null) {
             return $request->header('X-Order-History-Refresh') === '1'
                 ? response('', 409, [self::CLOSED_ROUND_HEADER => $this->thanksPath($token)])
                 : to_route('ordering.orders.thanks', $token);
         }
-
-        $orders = Order::query()->whereBelongsTo($session)
-            ->where('guest_owner_hash', GuestOrderOwnership::hashFor($session))
-            // Calculate the total before limiting the history to recent orders.
-            ->select('orders.*')
-            ->selectRaw('sum(case when status <> ? then total_satang else 0 end) over () as history_total_satang', [
-                OrderStatus::Cancelled->value,
-            ])
-            ->with('items')->latest('id')->limit(31)->get();
 
         $recent = $request->session()->get(self::RECENT_ORDER);
         $recentOrderId = null;
@@ -107,12 +119,31 @@ class QrOrderController extends Controller
             $request->session()->forget(self::RECENT_ORDER);
         }
 
-        return view('ordering.self-order-history', [
+        return view('ordering.self-order-history', $history + [
             'recentOrderId' => $recentOrderId,
             'tableSession' => $session,
-            'orders' => $orders,
-            'historyTotalSatang' => (int) ($orders->first()?->history_total_satang ?? 0),
+            'historyTotalSatang' => (int) ($history['orders']->first()?->history_total_satang ?? 0),
         ]);
+    }
+
+    /** @return Collection<int, Order> */
+    private function historyOrders(TableSession $session): Collection
+    {
+        $guestOrders = Order::query()->whereBelongsTo($session)
+            ->where('guest_owner_hash', GuestOrderOwnership::hashFor($session));
+        $adjustments = OrderItem::query()->whereIn('order_id', (clone $guestOrders)->select('orders.id'))
+            ->where('cancelled_quantity', '>', 0)
+            ->groupBy('order_id')
+            ->selectRaw('order_id, SUM(unit_price_satang * cancelled_quantity) AS cancelled_satang');
+
+        return $guestOrders->leftJoinSub($adjustments, 'item_adjustments', 'item_adjustments.order_id', '=', 'orders.id')
+            ->select('orders.*')
+            ->selectRaw('orders.total_satang - COALESCE(item_adjustments.cancelled_satang, 0) AS history_order_satang')
+            // Calculate the total before limiting the history to recent orders.
+            ->selectRaw('SUM(CASE WHEN orders.status <> ? THEN orders.total_satang - COALESCE(item_adjustments.cancelled_satang, 0) ELSE 0 END) OVER () AS history_total_satang', [
+                OrderStatus::Cancelled->value,
+            ])
+            ->with('items')->latest('orders.id')->limit(31)->get();
     }
 
     public function store(Request $request, string $token, OrderService $orders, TableSessionService $sessions): JsonResponse|RedirectResponse

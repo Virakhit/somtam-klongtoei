@@ -13,61 +13,6 @@
         });
     }
 
-    const promotionForm = paymentPage.querySelector('[data-promotion-submit]');
-    if (promotionForm) {
-        const button = promotionForm.querySelector('button[type="submit"]');
-        const status = promotionForm.querySelector('[data-promotion-pending]');
-        const controls = promotionForm.querySelector('.payment-promotion-controls');
-        promotionForm.addEventListener('submit', (event) => {
-            if (button.disabled) {
-                event.preventDefault();
-                return;
-            }
-            button.disabled = true;
-            controls.setAttribute('aria-busy', 'true');
-            status.hidden = false;
-        });
-        window.addEventListener('pageshow', () => {
-            button.disabled = false;
-            controls.removeAttribute('aria-busy');
-            status.hidden = true;
-        });
-    }
-
-    const refresh = paymentPage.querySelector('[data-refresh-payment]');
-    if (refresh) {
-        const feedback = paymentPage.querySelector('[data-refresh-feedback]');
-        const unavailable = paymentPage.querySelector('[data-payment-unavailable]');
-        refresh.addEventListener('click', async (event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-
-            event.preventDefault();
-            if (refresh.getAttribute('aria-disabled') === 'true') return;
-
-            refresh.setAttribute('aria-disabled', 'true');
-            feedback.textContent = 'กำลังตรวจสถานะรอบ…';
-
-            try {
-                const response = await fetch(refresh.href, { cache: 'no-store', mode: 'same-origin' });
-                if (response.status === 404) {
-                    paymentPage.querySelectorAll('[data-live-payment], [data-payment-menu-link]').forEach((part) => {
-                        part.hidden = true;
-                    });
-                    unavailable.hidden = false;
-                    unavailable.querySelector('h1').focus();
-                } else if (response.ok) {
-                    window.location.reload();
-                } else {
-                    throw new Error('Payment refresh failed');
-                }
-            } catch {
-                feedback.textContent = 'ตรวจสถานะไม่สำเร็จ ลองอีกครั้งหรือสอบถามพนักงานก่อนชำระ';
-            } finally {
-                refresh.removeAttribute('aria-disabled');
-            }
-        });
-    }
-
     const form = paymentPage.querySelector('[data-payment-confirm]');
     const dialog = paymentPage.querySelector('[data-payment-review]');
     if (!form || typeof dialog?.showModal !== 'function') return;

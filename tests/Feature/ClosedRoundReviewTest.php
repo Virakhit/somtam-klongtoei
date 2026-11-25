@@ -61,7 +61,8 @@ class ClosedRoundReviewTest extends TestCase
         $this->post($store, $payload)->assertRedirect($thanks);
         $this->postJson(route('ordering.orders.store', str_repeat('0', 64)), $payload)
             ->assertNotFound()->assertHeaderMissing('X-Order-Round-Closed');
-        $this->get(route('ordering.payments.show', $token))->assertNotFound();
+        $this->get(route('ordering.payments.show', $token))->assertRedirect(route('ordering.orders.thanks', $token))
+            ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer');
         $this->post(route('ordering.payments.promotion', $token), ['promotion_id' => null])->assertNotFound();
         $this->get(route('ordering.orders.create', $newRound->qr_token))->assertOk();
         $this->get($thanks)->assertOk()->assertSee('ขอบคุณที่ใช้บริการ')->assertSee('รีวิวได้ถึง')

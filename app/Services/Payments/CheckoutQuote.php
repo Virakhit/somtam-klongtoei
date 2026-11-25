@@ -3,11 +3,15 @@
 namespace App\Services\Payments;
 
 use App\Models\Order;
+use App\Models\OrderItemCancellation;
 use Illuminate\Database\Eloquent\Collection;
 
 final readonly class CheckoutQuote
 {
-    /** @param Collection<int, Order>|null $orders */
+    /**
+     * @param  Collection<int, Order>|null  $orders
+     * @param  Collection<int, OrderItemCancellation>  $cancellations
+     */
     public function __construct(
         public int $tableSessionId,
         public int $orderCount,
@@ -16,6 +20,8 @@ final readonly class CheckoutQuote
         public ?int $promotionId,
         public ?string $promotionName,
         public ?Collection $orders = null,
+        public Collection $cancellations = new Collection,
+        public int $latestOrderId = 0,
     ) {}
 
     public function netSatang(): int
@@ -31,6 +37,8 @@ final readonly class CheckoutQuote
             $this->subtotalSatang,
             $this->discountSatang,
             $this->promotionId,
+            $this->latestOrderId,
+            $this->cancellations->count(),
         ]));
     }
 

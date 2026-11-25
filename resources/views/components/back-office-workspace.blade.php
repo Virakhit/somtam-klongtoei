@@ -10,6 +10,8 @@
     <x-slot:head>
         <link rel="stylesheet" href="{{ asset('css/back-office-dashboard.css') }}">
         <script src="{{ asset('js/back-office-dashboard.js') }}" defer></script>
+        <link rel="stylesheet" href="{{ asset('css/front-alerts.css') }}">
+        <script src="{{ asset('js/front-alerts.js') }}" type="module"></script>
         {{ $head ?? '' }}
     </x-slot:head>
 
@@ -59,6 +61,7 @@
                         </li>
                     </ol>
                 </nav>
+                @include('back-office.front-alerts')
                 <details class="workspace-disclosure workspace-profile">
                     <summary class="workspace-control workspace-profile__trigger" aria-label="เมนูบัญชี {{ auth()->user()->name }}">
                         <span class="workspace-profile__avatar"><x-back-office-icon name="user" /></span>

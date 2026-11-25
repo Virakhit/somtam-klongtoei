@@ -6,8 +6,9 @@
         <a href="{{ route('ordering.orders.index', $token, absolute: false) }}" @if ($active === 'orders') aria-current="page" @endif>
             <x-back-office-icon name="receipt" /> ออเดอร์ของคุณ
         </a>
-        <a href="{{ route('ordering.payments.show', $token, absolute: false) }}" data-payment-link>
-            <x-back-office-icon name="wallet" /> ชำระเงิน
-        </a>
+        @if ($active === 'menu')
+            <a href="{{ route('takeaway.index', absolute: false) }}"><x-back-office-icon name="tag" /> สั่งกลับบ้าน</a>
+        @endif
     </nav>
+    @include('ordering.service-call')
 </div>

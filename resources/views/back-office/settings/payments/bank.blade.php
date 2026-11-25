@@ -63,7 +63,7 @@
 
         <div class="shop-pay-bank-preview">
             <h4>ตัวอย่างบัญชีรับโอน</h4>
-            <p class="shop-pay-muted">ลูกค้าจะเห็นข้อมูลเมื่อกรอกครบและบันทึกสำเร็จ</p>
+            <p class="shop-pay-muted">เมื่อกรอกครบและบันทึกแล้ว พนักงานเปิดข้อมูลได้จากหน้าคิดเงินหลังร้าน</p>
             <p class="shop-pay-muted" data-shop-pay-bank-empty @if ($hasDraft) hidden @endif>กรอกข้อมูลบัญชีเพื่อดูตัวอย่าง</p>
             <dl data-shop-pay-bank-preview @unless ($hasDraft) hidden @endunless>
                 @foreach ($bankFields as $field => $max)

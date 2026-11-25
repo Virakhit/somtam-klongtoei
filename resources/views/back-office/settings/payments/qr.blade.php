@@ -1,7 +1,7 @@
 <section class="shop-pay-panel" aria-labelledby="shop-pay-qr">
     <header class="shop-pay-section-heading">
         <h3 id="shop-pay-qr" tabindex="-1"><x-back-office-icon name="qr" /> QR รับเงิน</h3>
-        <p>ใช้รูปจากบัญชีร้านที่ให้ลูกค้ากรอกยอดตามบิลได้</p>
+        <p>ใช้ QR จากบัญชีร้านที่ให้ลูกค้ากรอกยอดตามบิลได้ พนักงานเปิดให้สแกนจากหน้าคิดเงินหลังร้าน</p>
     </header>
 
     @if (session('shop_qr_status'))
@@ -17,7 +17,7 @@
 
     <div class="shop-pay-current-qr">
         @if ($qrUrl)
-            <img src="{{ $qrUrl }}" alt="รูป QR รับเงินที่ลูกค้าเห็นในหน้าชำระเงิน"
+            <img src="{{ $qrUrl }}" alt="รูป QR รับเงินสำหรับหน้าคิดเงินหลังร้าน"
                 width="160" height="160" referrerpolicy="no-referrer">
             <div>
                 <strong>รูปที่ใช้อยู่</strong>
@@ -26,7 +26,7 @@
         @else
             <div class="shop-pay-empty">
                 <strong>ยังไม่มีรูป QR รับเงิน</strong>
-                <p>เลือกรูปเพื่อเพิ่ม QR ในหน้าชำระเงิน</p>
+                <p>เลือกรูปเพื่อเพิ่ม QR ในหน้าคิดเงินหลังร้าน</p>
             </div>
         @endif
     </div>
@@ -55,7 +55,7 @@
             <span data-shop-pay-image="ตัวอย่างรูป QR ใหม่" hidden></span>
             <div>
                 <strong>รูปใหม่ที่เลือก</strong>
-                <p>{{ $qrUrl ? 'รูปเดิมจะถูกแทนที่เมื่อบันทึกสำเร็จ' : 'รูปจะแสดงในหน้าชำระเงินเมื่อบันทึกสำเร็จ' }}</p>
+                <p>{{ $qrUrl ? 'รูปเดิมจะถูกแทนที่เมื่อบันทึกสำเร็จ' : 'รูปจะแสดงในหน้าคิดเงินหลังร้านเมื่อบันทึกสำเร็จ' }}</p>
             </div>
         </div>
         <button class="workspace-button" type="submit">บันทึกรูป QR</button>
@@ -67,7 +67,7 @@
             <form method="post" action="{{ route('back-office.settings.payments.qr.destroy') }}" data-shop-pay-form="remove">
                 @csrf
                 @method('DELETE')
-                <p>หน้าชำระเงินจะหยุดแสดงรูปนี้เมื่อยืนยัน</p>
+                <p>หน้าคิดเงินหลังร้านจะหยุดแสดงรูปนี้เมื่อยืนยัน</p>
                 <button class="workspace-button workspace-button--secondary" type="submit">ยืนยันนำรูปออก</button>
             </form>
         </details>

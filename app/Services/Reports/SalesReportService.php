@@ -26,8 +26,9 @@ class SalesReportService
         $menu = Order::query()->billable()
             ->joinSub($confirmedPayments->select('table_session_id'), 'confirmed_payments', 'confirmed_payments.table_session_id', '=', 'orders.table_session_id')
             ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+            ->whereColumn('order_items.quantity', '>', 'order_items.cancelled_quantity')
             ->groupBy('order_items.menu_item_name')
-            ->selectRaw('order_items.menu_item_name AS name, SUM(order_items.quantity) AS quantity, NULL AS net_satang, NULL AS confirmed_sessions');
+            ->selectRaw('order_items.menu_item_name AS name, SUM(order_items.quantity - order_items.cancelled_quantity) AS quantity, NULL AS net_satang, NULL AS confirmed_sessions');
 
         // One statement keeps the totals and item counts on the same database snapshot.
         $rows = DB::query()
