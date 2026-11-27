@@ -48,6 +48,8 @@ function Get-PhpInfo([string] $Executable) {
 
 function Find-ReadyPhp([string[]] $Extensions) {
     $candidates = @(Get-Command php.exe -All -CommandType Application -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+    $xamppPhp = Join-Path $env:SystemDrive 'xampp\php\php.exe'
+    if (Test-Path -LiteralPath $xamppPhp -PathType Leaf) { $candidates += $xamppPhp }
     # An older PHP on PATH can take precedence over the WinGet installation.
     $packageRoot = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'
     $candidates += @(Get-ChildItem -LiteralPath $packageRoot -Directory -Filter 'PHP.PHP.8.4_*' -ErrorAction SilentlyContinue |
@@ -146,6 +148,17 @@ function Find-Cloudflared {
     $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
 }
 
+function Get-LanIPv4Address {
+    Get-NetIPConfiguration |
+        Where-Object { $_.NetAdapter.Status -eq 'Up' } |
+        Sort-Object @{ Expression = { -not $_.IPv4DefaultGateway } },
+            @{ Expression = { -not $_.NetAdapter.HardwareInterface } },
+            @{ Expression = { $_.NetIPv4Interface.InterfaceMetric } } |
+        ForEach-Object { $_.IPv4Address } |
+        Where-Object { $_.AddressState -eq 'Preferred' -and -not $_.SkipAsSource -and $_.IPAddress -notmatch '^(0\.|127\.|169\.254\.)' } |
+        Select-Object -First 1 -ExpandProperty IPAddress
+}
+
 function Start-Shop([string] $Php, [switch] $QuickTunnel) {
     $origin = 'http://127.0.0.1:8000'
     $publicDirectory = (Resolve-Path -LiteralPath 'public').Path
@@ -166,6 +179,15 @@ function Start-Shop([string] $Php, [switch] $QuickTunnel) {
             $cloudflared = Find-Cloudflared
         }
         if (-not $cloudflared) { throw 'cloudflared.exe was not found after installation. Add it to PATH or place it beside launcher 4.' }
+    } else {
+        $lanIp = Get-LanIPv4Address
+        if (-not $lanIp) { throw 'No active LAN IPv4 address was found. Connect this computer to Wi-Fi or Ethernet and run launcher 3 again.' }
+
+        $origin = 'http://{0}:8000' -f $lanIp
+        $env:APP_URL = $origin
+        $env:SOMTAM_DEV_ORIGIN = $origin
+        # Load the detected origin even if the installation has a cached Laravel config.
+        $env:APP_CONFIG_CACHE = Join-Path (Get-Location).Path ('bootstrap\cache\lan-{0}.php' -f [guid]::NewGuid())
     }
 
     Write-Host "Login page: $origin/login"
@@ -174,7 +196,7 @@ function Start-Shop([string] $Php, [switch] $QuickTunnel) {
         if (-not $QuickTunnel) {
             Push-Location -LiteralPath $publicDirectory
             try {
-                & $Php -S '127.0.0.1:8000' $router
+                & $Php -S '0.0.0.0:8000' $router
                 if ($LASTEXITCODE -ne 0) { throw 'The shop server stopped with an error.' }
             } finally {
                 Pop-Location
@@ -243,7 +265,7 @@ try {
         }
     }
 
-    $extensions = @('pdo_sqlite', 'fileinfo', 'mbstring', 'openssl')
+    $extensions = @('pdo_mysql', 'pdo_sqlite', 'fileinfo', 'mbstring', 'openssl')
     if ($Mode -eq 'Install') { $extensions += @('curl', 'zip') }
     $php = Find-ReadyPhp $extensions
     if (-not $php -and $Mode -eq 'Install') {
@@ -291,8 +313,10 @@ try {
                 Copy-Item -LiteralPath '.env.example' -Destination '.env'
             }
 
-            & $php artisan app:setup-sqlite
-            if ($LASTEXITCODE -ne 0) { throw 'SQLite setup did not finish.' }
+            & $php artisan config:clear
+            if ($LASTEXITCODE -ne 0) { throw 'Laravel configuration could not be refreshed.' }
+            & $php artisan app:setup-database
+            if ($LASTEXITCODE -ne 0) { throw 'Database setup did not finish. See the message above.' }
             Write-Host 'Setup complete. Use launcher 3 for local access or launcher 4 for a Quick Tunnel.'
         }
         'Serve' {

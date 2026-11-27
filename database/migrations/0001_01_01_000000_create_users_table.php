@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -14,7 +15,11 @@ return new class extends Migration
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
-            $table->string('email')->unique();
+            $email = $table->string('email')->unique();
+            if (in_array(DB::getDriverName(), ['mariadb', 'mysql'], true)) {
+                // Preserve older addresses whose spelling differs only by letter case.
+                $email->collation('utf8mb4_bin');
+            }
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->rememberToken();

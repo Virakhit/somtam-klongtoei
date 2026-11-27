@@ -21,13 +21,17 @@ return new class extends Migration
 
     private function alterSessions(bool $pickup): void
     {
-        $change = function () use ($pickup): void {
+        $usesGeneratedIndex = in_array(DB::getDriverName(), ['mariadb', 'mysql'], true);
+
+        $change = function () use ($pickup, $usesGeneratedIndex): void {
             if (! $pickup && DB::table('table_sessions')->whereNull('table_id')->exists()) {
                 throw new RuntimeException('Pickup history must be retained before reverting this migration.');
             }
 
-            // SQLite's schema rebuild does not retain partial index predicates.
-            DB::statement('DROP INDEX table_sessions_one_open_per_table');
+            if (! $usesGeneratedIndex) {
+                // SQLite's schema rebuild does not retain partial index predicates.
+                DB::statement('DROP INDEX table_sessions_one_open_per_table');
+            }
             Schema::table('table_sessions', function (Blueprint $table) use ($pickup): void {
                 $table->foreignId('table_id')->nullable($pickup)->change();
                 $table->text('qr_token')->nullable($pickup)->change();
@@ -41,10 +45,14 @@ return new class extends Migration
                     $table->dropColumn('pickup_request_id');
                 }
             });
-            DB::statement('CREATE UNIQUE INDEX table_sessions_one_open_per_table ON table_sessions (table_id) WHERE closed_at IS NULL');
+            if (! $usesGeneratedIndex) {
+                DB::statement('CREATE UNIQUE INDEX table_sessions_one_open_per_table ON table_sessions (table_id) WHERE closed_at IS NULL');
+            }
         };
 
-        if (DB::getDriverName() === 'sqlite') {
+        if ($usesGeneratedIndex) {
+            $change();
+        } elseif (DB::getDriverName() === 'sqlite') {
             Schema::withoutForeignKeyConstraints(fn () => DB::transaction($change));
         } else {
             DB::transaction($change);

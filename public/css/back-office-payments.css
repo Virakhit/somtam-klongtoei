@@ -84,7 +84,7 @@
 .payment-ui .payment-notice--error { background: var(--pay-red-soft); color: var(--pay-red-dark); }
 
 .payment-staff-page {
-    --workspace-sidebar: #0f402f;
+    --workspace-sidebar: var(--color-secondary-hover, #0e4d2d);
     --workspace-canvas: #f1f3f1;
     --workspace-gutter: clamp(14px, 1.35vw, 24px);
 }

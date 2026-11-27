@@ -10,7 +10,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table): void {
-            $table->string('email')->nullable()->change();
+            $email = $table->string('email')->nullable()->change();
+            if (in_array(DB::getDriverName(), ['mariadb', 'mysql'], true)) {
+                $email->collation('utf8mb4_bin');
+            }
             $table->string('username', 64)->nullable()->unique();
             $table->string('back_office_session_version', 40)->nullable();
         });
@@ -23,7 +26,10 @@ return new class extends Migration
         }
 
         Schema::table('users', function (Blueprint $table): void {
-            $table->string('email')->nullable(false)->change();
+            $email = $table->string('email')->nullable(false)->change();
+            if (in_array(DB::getDriverName(), ['mariadb', 'mysql'], true)) {
+                $email->collation('utf8mb4_bin');
+            }
             $table->dropUnique(['username']);
             $table->dropColumn(['username', 'back_office_session_version']);
         });

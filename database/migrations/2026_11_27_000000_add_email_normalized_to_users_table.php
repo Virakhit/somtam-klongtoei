@@ -11,7 +11,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table): void {
-            $table->string('email_normalized')->nullable();
+            $email = $table->string('email_normalized')->nullable();
+            if (in_array(DB::getDriverName(), ['mariadb', 'mysql'], true)) {
+                $email->collation('utf8mb4_bin');
+            }
         });
 
         $this->backfillUniqueEmails();

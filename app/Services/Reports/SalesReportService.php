@@ -32,8 +32,8 @@ class SalesReportService
             ->selectRaw('order_items.menu_item_name AS name, SUM(order_items.quantity - order_items.cancelled_quantity) AS quantity, NULL AS net_satang, NULL AS confirmed_sessions');
 
         if ($withHourlySales) {
-            $totals->selectRaw('CAST(NULL AS TIMESTAMP) AS confirmed_at');
-            $menu->selectRaw('CAST(NULL AS TIMESTAMP) AS confirmed_at');
+            $totals->selectRaw('NULL AS confirmed_at');
+            $menu->selectRaw('NULL AS confirmed_at');
             $hourly = (clone $confirmedPayments)->groupBy('confirmed_at')
                 ->selectRaw('NULL AS name, NULL AS quantity, SUM(net_satang) AS net_satang, NULL AS confirmed_sessions, confirmed_at');
         }

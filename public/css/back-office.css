@@ -571,7 +571,9 @@ body.workspace-page {
     padding: 14px 12px 18px;
     border-inline-end: 1px solid var(--workspace-sidebar-line);
     background-color: var(--workspace-sidebar);
-    background-image: linear-gradient(155deg, var(--workspace-sidebar), color-mix(in srgb, var(--workspace-sidebar) 78%, var(--workspace-ink)));
+    background-image: linear-gradient(168deg,
+        color-mix(in srgb, var(--workspace-sidebar) 86%, var(--color-surface, #fff)),
+        var(--workspace-sidebar) 52%);
     color: var(--workspace-sidebar-text);
     scrollbar-width: thin;
     scrollbar-color: var(--workspace-sidebar-line) transparent;
@@ -843,15 +845,6 @@ body.workspace-page {
 .workspace-feedback--attention {
     background: color-mix(in srgb, var(--color-accent, #f2c94c) 27%, white);
     color: var(--color-on-accent, #1e1e1e);
-}
-
-@media (min-width: 761px) and (min-height: 900px) {
-    .workspace-page .workspace-sidebar {
-        background-image:
-            radial-gradient(122% 57px at 6% 101%, var(--workspace-red-hover) 69%, transparent 71%),
-            radial-gradient(145% 78px at 2% 101%, var(--workspace-red) 65%, transparent 67%),
-            linear-gradient(155deg, var(--workspace-sidebar), color-mix(in srgb, var(--workspace-sidebar) 78%, var(--workspace-ink)));
-    }
 }
 
 @media (max-width: 760px) {
