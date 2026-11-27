@@ -39,7 +39,7 @@ class CustomerMenuHighlights
             ->toBase()
             ->get(['menu.id', 'menu.name'])
             ->map(fn (object $row): object => (object) ['id' => (int) $row->id, 'name' => $row->name])
-            ->unique('name')
+            ->uniqueStrict('name')
             ->take(3)
             ->values();
     }

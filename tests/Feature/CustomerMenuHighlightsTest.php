@@ -138,6 +138,22 @@ class CustomerMenuHighlightsTest extends TestCase
             ->assertDontSee('class="so-bestsellers-photo" src="/menu-images/first.webp"', false);
     }
 
+    public function test_bestsellers_keep_names_that_only_compare_equal_loosely(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-22 18:00:00', 'UTC'));
+        $today = $this->openTable('รอบที่ชำระวันนี้');
+        $guest = $this->openTable('โต๊ะลูกค้า');
+
+        $this->order($today, $this->menu('01'), 1);
+        $this->order($today, $this->menu('1'), 1);
+        $this->confirm($today, '2026-11-22 17:00:00');
+
+        $this->get(route('ordering.orders.create', $guest->qr_token))->assertOk()
+            ->assertSee('เมนูขายดีวันนี้')
+            ->assertSee('<li>01</li>', false)
+            ->assertSee('<li>1</li>', false);
+    }
+
     public function test_guest_notices_show_active_terms_at_start_and_disappear_at_expiry(): void
     {
         $start = CarbonImmutable::parse('2026-11-23 05:00:00', 'UTC');
