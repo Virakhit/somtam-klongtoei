@@ -118,6 +118,26 @@ class CustomerMenuHighlightsTest extends TestCase
             ->assertDontSee('<li>Z เมนูที่ตัดออกหมด</li>', false);
     }
 
+    public function test_bestsellers_feature_the_sold_item_when_two_menu_items_share_a_name(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-22 18:00:00', 'UTC'));
+        $today = $this->openTable('รอบที่ชำระวันนี้');
+        $guest = $this->openTable('โต๊ะลูกค้า');
+
+        $first = $this->menu('ส้มตำไทย');
+        $first->forceFill(['category' => 'หมวดแรก', 'image_path' => 'menu-images/first.webp'])->save();
+        $second = $this->menu('ส้มตำไทย');
+        $second->forceFill(['category' => 'หมวดที่สอง', 'image_path' => 'menu-images/second.webp'])->save();
+
+        $this->order($today, $second, 2);
+        $this->confirm($today, '2026-11-22 17:00:00');
+
+        $this->get(route('ordering.orders.create', $guest->qr_token))->assertOk()
+            ->assertSee('เมนูขายดีวันนี้')
+            ->assertSee('class="so-bestsellers-photo" src="/menu-images/second.webp"', false)
+            ->assertDontSee('class="so-bestsellers-photo" src="/menu-images/first.webp"', false);
+    }
+
     public function test_guest_notices_show_active_terms_at_start_and_disappear_at_expiry(): void
     {
         $start = CarbonImmutable::parse('2026-11-23 05:00:00', 'UTC');

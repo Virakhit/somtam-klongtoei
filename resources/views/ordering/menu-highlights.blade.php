@@ -1,8 +1,8 @@
 @inject('highlights', 'App\Services\Ordering\CustomerMenuHighlights')
 @php
-    $bestSellers = $highlights->bestSellersToday();
+    $bestSellers = $highlights->bestSellerItemsToday();
     $promotions = $highlights->promotionNotices();
-    $featured = $bestSellers->map(fn ($name) => $menu->firstWhere('name', $name))
+    $featured = $bestSellers->map(fn ($bestSeller) => $menu->firstWhere('id', $bestSeller->id))
         ->first(fn ($item) => $item && $menuPhotos->get($item->id));
 @endphp
 
@@ -16,8 +16,8 @@
                 <div>
                     <h2 id="so-best-sellers"><x-back-office-icon name="star" /> เมนูขายดีวันนี้</h2>
                     <ol>
-                        @foreach ($bestSellers as $name)
-                            <li>{{ $name }}</li>
+                        @foreach ($bestSellers as $bestSeller)
+                            <li>{{ $bestSeller->name }}</li>
                         @endforeach
                     </ol>
                 </div>

@@ -14,6 +14,12 @@ class CustomerMenuHighlights
     /** @return Collection<int, string> */
     public function bestSellersToday(): Collection
     {
+        return $this->bestSellerItemsToday()->pluck('name');
+    }
+
+    /** @return Collection<int, object{id: int, name: string}> */
+    public function bestSellerItemsToday(): Collection
+    {
         $today = CarbonImmutable::today(SalesReportPeriod::TIMEZONE)->toDateString();
         $period = new SalesReportPeriod($today, $today);
         $available = MenuItem::query()->available()->select('id', 'name');
@@ -26,11 +32,16 @@ class CustomerMenuHighlights
             ->join('order_items', 'order_items.order_id', '=', 'orders.id')
             ->joinSub($available, 'menu', 'menu.id', '=', 'order_items.menu_item_id')
             ->whereColumn('order_items.quantity', '>', 'order_items.cancelled_quantity')
-            ->groupBy('menu.name')
+            ->groupBy('menu.id', 'menu.name')
             ->orderByRaw('SUM(order_items.quantity - order_items.cancelled_quantity) DESC')
             ->orderBy('menu.name')
-            ->limit(3)
-            ->toBase()->pluck('menu.name');
+            ->orderBy('menu.id')
+            ->toBase()
+            ->get(['menu.id', 'menu.name'])
+            ->map(fn (object $row): object => (object) ['id' => (int) $row->id, 'name' => $row->name])
+            ->unique('name')
+            ->take(3)
+            ->values();
     }
 
     /** @return Collection<int, Promotion> */
