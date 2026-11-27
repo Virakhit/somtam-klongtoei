@@ -5,7 +5,9 @@
         $failedItemId = $errors->any() ? filter_var(old('_review_item'), FILTER_VALIDATE_INT) : false;
         $failedItemVisible = $failedItemId && $orders->getCollection()->contains(
             fn ($order) => $order->tableSession->isWithinClosedRoundWindow()
-                && $order->items->contains(fn ($item) => $item->id === $failedItemId && ! $item->review)
+                && $order->items->contains(fn ($item) => $item->id === $failedItemId
+                    && ! $item->review
+                    && $item->chargedQuantity() > 0)
         );
     @endphp
 
@@ -58,6 +60,10 @@
                                         <p>{{ $item->review->comment }}</p>
                                     @endif
                                 </div>
+                            @elseif ($item->chargedQuantity() < 1)
+                                <p class="customer-order__review-info customer-order__review-info--closed">
+                                    <x-back-office-icon name="info" /> รายการนี้ถูกตัดออกจากบิล จึงรีวิวไม่ได้
+                                </p>
                             @elseif ($reviewOpen)
                                 @include('customer.partials.review-form')
                             @endif

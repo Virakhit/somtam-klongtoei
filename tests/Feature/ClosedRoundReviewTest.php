@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Enums\BackOfficeRole;
+use App\Enums\OrderItemCancellationReason;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Table;
 use App\Models\TableSession;
 use App\Models\User;
 use App\Services\Payments\CheckoutService;
+use App\Services\Payments\OrderItemCancellationService;
 use App\Services\Reviews\OrderClaim;
 use App\Services\TableSessionService;
 use Carbon\CarbonImmutable;
@@ -183,6 +185,39 @@ class ClosedRoundReviewTest extends TestCase
         $this->post(route('customer.login.store'), ['email' => $member->email, 'password' => 'password'])
             ->assertRedirect($history)->assertSessionHas('review_notice');
         $this->get($history)->assertOk()->assertSee('หมดเวลารีวิวแล้ว คุณยังดูออเดอร์ย้อนหลังได้')->assertDontSee('ออเดอร์ที่ยังไม่เก็บ');
+    }
+
+    public function test_fully_cancelled_item_cannot_be_reviewed_after_the_round_closes(): void
+    {
+        $member = User::factory()->create();
+        $order = $this->place('เมนูที่ไม่ได้เสิร์ฟ');
+        $order->forceFill(['customer_user_id' => $member->id])->save();
+        $item = $order->items()->sole();
+        $staff = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
+        $checkout = app(CheckoutService::class);
+        $quote = $checkout->quote($this->round);
+
+        app(OrderItemCancellationService::class)->cancel(
+            $this->round->id,
+            $item->id,
+            1,
+            OrderItemCancellationReason::Missing,
+            (string) Str::uuid(),
+            $quote->version(),
+            0,
+            $staff,
+        );
+
+        $this->closeThroughPayment();
+        $history = route('customer.orders.index', ['round' => $this->round->id]);
+
+        $this->actingAs($member)->get($history)->assertOk()
+            ->assertSee('รายการนี้ถูกตัดออกจากบิล')
+            ->assertDontSee('เขียนรีวิว');
+
+        $this->post(route('customer.reviews.store', ['order' => $order, 'item' => $item]), ['rating' => 5])
+            ->assertConflict();
+        $this->assertDatabaseCount('reviews', 0);
     }
 
     private function place(string $name): Order

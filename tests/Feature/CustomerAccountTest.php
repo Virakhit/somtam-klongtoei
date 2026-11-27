@@ -92,6 +92,25 @@ class CustomerAccountTest extends TestCase
         $this->assertAuthenticatedAs($member);
     }
 
+    public function test_registration_rejects_an_email_that_only_differs_in_case_from_an_existing_account(): void
+    {
+        $existing = User::factory()->create(['email' => 'Member@example.test']);
+
+        $this->from('/account/register')->post('/account/register', [
+            'name' => 'บัญชีซ้ำ',
+            'email' => 'member@EXAMPLE.test',
+            'password' => 'customer-password',
+            'password_confirmation' => 'customer-password',
+        ])->assertRedirect('/account/register')->assertSessionHasErrors('email');
+
+        $this->assertDatabaseCount('users', 1);
+        $this->assertSame('Member@example.test', $existing->fresh()->email);
+
+        $this->post('/account/login', ['email' => 'Member@example.test', 'password' => 'password'])
+            ->assertRedirect(route('customer.profile'));
+        $this->assertAuthenticatedAs($existing);
+    }
+
     public function test_only_the_signed_in_member_profile_can_be_updated(): void
     {
         $member = User::factory()->create();

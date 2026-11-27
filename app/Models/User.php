@@ -50,21 +50,21 @@ class User extends Authenticatable
         return $name !== '' ? $name : ($username !== '' ? $username : null);
     }
 
+    public static function emailInUse(string $email, ?int $ignoreUserId = null): bool
+    {
+        $query = static::query();
+        $lower = self::lowerEmailFunction($query);
+
+        return $query
+            ->when($ignoreUserId !== null, fn (Builder $query) => $query->whereKeyNot($ignoreUserId))
+            ->whereRaw("{$lower}(email) = {$lower}(?)", [$email])
+            ->exists();
+    }
+
     #[Scope]
     protected function whereLoginEmail(Builder $query, string $email): Builder
     {
-        $connection = $query->getConnection();
-        $lower = 'LOWER';
-
-        if ($connection->getDriverName() === 'sqlite') {
-            // SQLite's built-in LOWER only handles ASCII.
-            $lower = 'login_email_lower';
-            $connection->getReadPdo()->sqliteCreateFunction(
-                $lower,
-                static fn (?string $value): ?string => $value === null ? null : Str::lower($value),
-                1,
-            );
-        }
+        $lower = self::lowerEmailFunction($query);
 
         // Accept a different spelling only when it identifies a single account.
         $matchingAccount = $query->getModel()->newQuery()
@@ -73,6 +73,24 @@ class User extends Authenticatable
 
         return $query->where(fn (Builder $query) => $query->where('email', $email)
             ->orWhere('id', $matchingAccount));
+    }
+
+    private static function lowerEmailFunction(Builder $query): string
+    {
+        $connection = $query->getConnection();
+
+        if ($connection->getDriverName() === 'sqlite') {
+            // SQLite's built-in LOWER only handles ASCII.
+            $connection->getReadPdo()->sqliteCreateFunction(
+                'login_email_lower',
+                static fn (?string $value): ?string => $value === null ? null : Str::lower($value),
+                1,
+            );
+
+            return 'login_email_lower';
+        }
+
+        return 'LOWER';
     }
 
     #[Scope]

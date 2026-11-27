@@ -15,7 +15,7 @@
                     <li>@include('customer.partials.order-item')</li>
                 @endforeach
             </ul>
-            <p class="customer-order-total"><span>ยอดออเดอร์</span><strong class="customer-amount">฿{{ number_format($order->total_satang / 100, 2) }}</strong></p>
+            <p class="customer-order-total"><span>ยอดออเดอร์</span><strong class="customer-amount">฿{{ number_format($order->chargedTotalSatang() / 100, 2) }}</strong></p>
         </section>
 
         <section class="customer-claim__destination" aria-labelledby="customer-claim-account">

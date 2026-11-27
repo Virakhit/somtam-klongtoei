@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\BackOfficeRole;
+use App\Enums\OrderItemCancellationReason;
 use App\Enums\OrderStatus;
 use App\Enums\PromotionDiscountType;
 use App\Models\Ingredient;
@@ -20,6 +21,7 @@ use App\Models\User;
 use App\Services\InventoryService;
 use App\Services\OrderService;
 use App\Services\Payments\CheckoutService;
+use App\Services\Payments\OrderItemCancellationService;
 use App\Services\Reports\SalesReportPeriod;
 use App\Services\Reports\SalesReportService;
 use App\Services\TableSessionService;
@@ -188,6 +190,45 @@ class OrderItemCancellationTest extends TestCase
         $this->getJson(route('ordering.receipts.export', $round->qr_token))->assertOk()
             ->assertJsonPath('items.0.quantity', 0)->assertJsonPath('items.0.cancelledQuantity', 2)
             ->assertJsonPath('paid', '฿0.00');
+    }
+
+    public function test_item_adjustments_reduce_the_back_office_queue_and_customer_order_totals(): void
+    {
+        $round = $this->openRound('โต๊ะ D04');
+        $menu = $this->menu('ส้มตำแซ่บ', 8000);
+        $member = User::factory()->create();
+        $order = app(OrderService::class)->placeFromQr($round->qr_token, $this->lines($menu, 2))['order'];
+        $order->forceFill(['customer_user_id' => $member->id])->save();
+        $item = $order->items()->sole();
+        $staff = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
+        $checkout = app(CheckoutService::class);
+        $quote = $checkout->quote($round);
+
+        app(OrderItemCancellationService::class)->cancel(
+            $round->id,
+            $item->id,
+            1,
+            OrderItemCancellationReason::Missing,
+            (string) Str::uuid(),
+            $quote->version(),
+            8000,
+            $staff,
+        );
+
+        $this->assertSame(8000, $checkout->quote($round)->netSatang());
+        $this->assertSame(8000, app(OrderService::class)->subtotalSatang($round->id));
+
+        $this->actingAs($staff)->get(route('back-office.orders.index', ['table_session_id' => $round->id]))
+            ->assertOk()
+            ->assertSee('฿80.00')
+            ->assertSee('ตัดออก 1 จาก 2')
+            ->assertDontSee('฿160.00');
+
+        $this->actingAs($member)->get(route('customer.orders.index'))
+            ->assertOk()
+            ->assertSee('฿80.00')
+            ->assertSee('ตัดออก 1 จาก 2')
+            ->assertDontSee('฿160.00');
     }
 
     private function previewUrl(TableSession $round, OrderItem $item): string

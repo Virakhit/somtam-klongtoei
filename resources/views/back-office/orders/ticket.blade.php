@@ -14,20 +14,23 @@
     <ul class="orders-queue-ticket__items" aria-label="รายการอาหาร">
         @foreach ($order->items as $item)
             <li>
-                <strong class="orders-ticket-quantity">{{ $item->quantity }}<span aria-hidden="true">×</span><span class="orders-sr-only"> ที่</span></strong>
+                <strong class="orders-ticket-quantity">{{ $item->chargedQuantity() }}<span aria-hidden="true">×</span><span class="orders-sr-only"> ที่</span></strong>
                 <div>
                     <span>{{ $item->menu_item_name }}</span>
                     @if ($item->options_snapshot)
                         <small>{{ implode(' · ', array_column($item->options_snapshot, 'name')) }}</small>
                     @endif
+                    @if ($item->cancelled_quantity > 0)
+                        <small>ตัดออก {{ $item->cancelled_quantity }} จาก {{ $item->quantity }}</small>
+                    @endif
                 </div>
-                <span class="orders-ticket-line-total">฿{{ number_format($item->line_total_satang / 100, 2) }}</span>
+                <span class="orders-ticket-line-total">฿{{ number_format($item->chargedTotalSatang() / 100, 2) }}</span>
             </li>
         @endforeach
     </ul>
 
     <div class="orders-queue-ticket__end">
-        <strong>รวม ฿{{ number_format($order->total_satang / 100, 2) }}</strong>
+        <strong>รวม ฿{{ number_format($order->chargedTotalSatang() / 100, 2) }}</strong>
         @if (! $roundClosed && $order->status !== \App\Enums\OrderStatus::Cancelled)
             <div class="orders-actions">
                 @if ($next = $order->status->next())

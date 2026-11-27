@@ -31,6 +31,7 @@ class OrderReviewController extends Controller
         $member = $request->user();
         $owned = Order::query()->where('customer_user_id', $member->id)->findOrFail($order);
         $line = $owned->items()->findOrFail($item);
+        abort_if($line->chargedQuantity() < 1, 409, 'รายการนี้ถูกตัดออกจากบิล จึงรีวิวไม่ได้');
         abort_if($owned->tableSession->closed_at === null, 409, 'เขียนรีวิวได้หลังปิดรอบโต๊ะ');
         abort_unless($owned->tableSession->isWithinClosedRoundWindow(), 409, 'หมดเวลารีวิวแล้ว');
         $fields = $eligibility->validateSubmission($member, $line, new VerifiedOrderOwnership($owned->id, $member->id), $request->all());

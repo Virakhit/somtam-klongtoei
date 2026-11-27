@@ -4,7 +4,7 @@
         <h2 id="order-title-{{ $order->id }}">ออเดอร์ #{{ $order->id }}</h2>
     </div>
     @if ($showTotal ?? false)
-        <strong class="customer-order__amount customer-amount"><span class="customer-sr-only">ยอดออเดอร์ </span>฿{{ number_format($order->total_satang / 100, 2) }}</strong>
+        <strong class="customer-order__amount customer-amount"><span class="customer-sr-only">ยอดออเดอร์ </span>฿{{ number_format($order->chargedTotalSatang() / 100, 2) }}</strong>
     @endif
     <span class="customer-order-state" data-status="{{ $order->status->value }}" @if ($roundIsClosed ?? false) data-round-closed @endif>
         <span class="customer-sr-only">สถานะออเดอร์ </span>{{ $order->status->label() }}

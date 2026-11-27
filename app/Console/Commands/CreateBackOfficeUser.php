@@ -4,9 +4,9 @@ namespace App\Console\Commands;
 
 use App\Enums\BackOfficeRole;
 use App\Models\User;
+use App\Rules\UniqueEmail;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 use Symfony\Component\Console\Exception\MissingInputException;
 
 class CreateBackOfficeUser extends Command
@@ -44,7 +44,7 @@ class CreateBackOfficeUser extends Command
             'email' => $this->readAnswer('Email'),
         ], [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)],
+            'email' => ['required', 'string', 'email', 'max:255', new UniqueEmail],
         ]);
 
         if ($profile->fails()) {

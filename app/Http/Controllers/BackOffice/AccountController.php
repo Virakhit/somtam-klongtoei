@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CreateEmployeeAccountRequest;
 use App\Models\User;
 use App\Policies\UserPolicy;
+use App\Rules\UniqueEmail;
 use App\Services\BackOffice\Accounts;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -85,14 +86,16 @@ class AccountController extends Controller
         $profile = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => $account->username === null
-                ? ['required', 'string', 'email', 'max:255', Rule::unique(User::class)->ignore($account)]
+                ? ['required', 'string', 'email', 'max:255', new UniqueEmail((int) $account->getKey())]
                 : ['missing'],
             'back_office_role' => ['sometimes', 'required', Rule::enum(BackOfficeRole::class)->only($policy->backOfficeAccountRoles($request->user()))],
         ], [
             'name.*' => 'กรอกชื่อบัญชีไม่เกิน 255 ตัวอักษร',
+            'email.required' => 'กรอกอีเมลให้ถูกต้อง',
+            'email.email' => 'กรอกอีเมลให้ถูกต้อง',
+            'email.max' => 'กรอกอีเมลให้ถูกต้อง',
             'email.unique' => 'อีเมลนี้มีบัญชีอื่นใช้งานอยู่',
             'email.missing' => 'บัญชีนี้เข้าสู่ระบบด้วยชื่อผู้ใช้',
-            'email.*' => 'กรอกอีเมลให้ถูกต้อง',
             'back_office_role.*' => 'เลือกสิทธิ์ที่คุณจัดการได้',
         ]);
 

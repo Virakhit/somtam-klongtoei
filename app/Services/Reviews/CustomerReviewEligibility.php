@@ -6,6 +6,7 @@ use App\Models\OrderItem;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class CustomerReviewEligibility
 {
@@ -27,6 +28,10 @@ class CustomerReviewEligibility
         }
 
         $this->authorizeLink($member, (int) $item->getRawOriginal('order_id'), $ownership);
+
+        if ($item->chargedQuantity() < 1) {
+            throw ValidationException::withMessages(['rating' => 'รายการนี้ถูกตัดออกจากบิล จึงรีวิวไม่ได้']);
+        }
 
         return Validator::make($input, [
             'rating' => ['required', 'integer', 'between:1,5'],

@@ -46,6 +46,17 @@ class Order extends Model
         return $this->source === OrderSource::Pickup;
     }
 
+    public function chargedTotalSatang(): int
+    {
+        if ($this->relationLoaded('items')) {
+            return (int) $this->items->sum(fn (OrderItem $item): int => $item->chargedTotalSatang());
+        }
+
+        return (int) $this->items()
+            ->selectRaw('COALESCE(SUM(line_total_satang - unit_price_satang * cancelled_quantity), 0) AS charged_total')
+            ->value('charged_total');
+    }
+
     public function pickupNumber(): string
     {
         return 'GB-'.str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);

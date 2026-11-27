@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\OrderSource;
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\TableSession;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -85,12 +86,19 @@ class OrderService
     }
 
     /**
-     * To confirm payment, read this after locking the session and before closing
-     * it, all within the payment transaction.
+     * Net of item cancellations. To confirm payment, read this after locking the
+     * session and before closing it, all within the payment transaction.
      */
     public function subtotalSatang(int $tableSessionId): int
     {
-        return (int) Order::query()->billable()->where('table_session_id', $tableSessionId)->sum('total_satang');
+        $orders = Order::query()->billable()->where('table_session_id', $tableSessionId);
+        $original = (int) (clone $orders)->sum('total_satang');
+        $cancelled = (int) OrderItem::query()
+            ->whereIn('order_id', (clone $orders)->select('id'))
+            ->selectRaw('COALESCE(SUM(unit_price_satang * cancelled_quantity), 0) AS cancelled')
+            ->value('cancelled');
+
+        return $original - $cancelled;
     }
 
     /** @return array{order: Order, replayed: bool} */
