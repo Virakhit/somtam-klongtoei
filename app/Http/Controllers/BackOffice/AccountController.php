@@ -86,7 +86,7 @@ class AccountController extends Controller
         $profile = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => $account->username === null
-                ? ['required', 'string', 'email', 'max:255', new UniqueEmail((int) $account->getKey())]
+                ? ['required', 'string', 'email', 'max:255', new UniqueEmail((int) $account->getKey(), $account->email)]
                 : ['missing'],
             'back_office_role' => ['sometimes', 'required', Rule::enum(BackOfficeRole::class)->only($policy->backOfficeAccountRoles($request->user()))],
         ], [

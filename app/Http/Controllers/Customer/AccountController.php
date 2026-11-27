@@ -45,7 +45,10 @@ class AccountController extends Controller
     {
         $rules = [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', new UniqueEmail($member->exists ? (int) $member->getKey() : null)],
+            'email' => ['required', 'string', 'email', 'max:255', new UniqueEmail(
+                $member->exists ? (int) $member->getKey() : null,
+                $member->exists ? $member->email : null,
+            )],
         ];
 
         if (! $member->exists) {

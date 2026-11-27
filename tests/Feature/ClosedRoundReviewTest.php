@@ -6,9 +6,11 @@ use App\Enums\BackOfficeRole;
 use App\Enums\OrderItemCancellationReason;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\Review;
 use App\Models\Table;
 use App\Models\TableSession;
 use App\Models\User;
+use App\Services\OrderService;
 use App\Services\Payments\CheckoutService;
 use App\Services\Payments\OrderItemCancellationService;
 use App\Services\Reviews\OrderClaim;
@@ -218,6 +220,35 @@ class ClosedRoundReviewTest extends TestCase
         $this->post(route('customer.reviews.store', ['order' => $order, 'item' => $item]), ['rating' => 5])
             ->assertConflict();
         $this->assertDatabaseCount('reviews', 0);
+    }
+
+    public function test_cancelled_order_cannot_be_reviewed_and_its_legacy_review_stays_private(): void
+    {
+        $member = User::factory()->create();
+        $cancelled = $this->place('เมนูที่ยกเลิกทั้งออเดอร์');
+        $cancelled->forceFill(['customer_user_id' => $member->id])->save();
+        $other = $this->place('เมนูที่ยังไม่ยกเลิก');
+        $staff = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
+        app(OrderService::class)->cancel($cancelled, $staff);
+        $this->closeThroughPayment();
+
+        $history = route('customer.orders.index', ['round' => $this->round->id]);
+        $this->actingAs($member)->get($history)->assertOk()
+            ->assertSee('ออเดอร์นี้ถูกยกเลิก จึงรีวิวไม่ได้')
+            ->assertDontSee('เขียนรีวิว');
+
+        $this->post(route('customer.reviews.store', ['order' => $cancelled, 'item' => $cancelled->items()->sole()]), ['rating' => 5])
+            ->assertConflict();
+        $this->assertDatabaseCount('reviews', 0);
+
+        Review::forceCreate([
+            'user_id' => $member->id,
+            'order_item_id' => $cancelled->items()->sole()->id,
+            'rating' => 5,
+        ]);
+        $this->get(route('ordering.reviews.index'))->assertOk()
+            ->assertDontSee('เมนูที่ยกเลิกทั้งออเดอร์')
+            ->assertSee('ยังไม่มีรีวิวอาหาร');
     }
 
     private function place(string $name): Order

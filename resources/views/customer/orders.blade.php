@@ -4,7 +4,8 @@
     @php
         $failedItemId = $errors->any() ? filter_var(old('_review_item'), FILTER_VALIDATE_INT) : false;
         $failedItemVisible = $failedItemId && $orders->getCollection()->contains(
-            fn ($order) => $order->tableSession->isWithinClosedRoundWindow()
+            fn ($order) => $order->status !== \App\Enums\OrderStatus::Cancelled
+                && $order->tableSession->isWithinClosedRoundWindow()
                 && $order->items->contains(fn ($item) => $item->id === $failedItemId
                     && ! $item->review
                     && $item->chargedQuantity() > 0)
@@ -37,11 +38,14 @@
             @php
                 $roundIsClosed = $order->tableSession->closed_at !== null;
                 $reviewOpen = $order->tableSession->isWithinClosedRoundWindow();
+                $orderCancelled = $order->status === \App\Enums\OrderStatus::Cancelled;
             @endphp
             <article class="customer-panel customer-order" aria-labelledby="order-title-{{ $order->id }}">
                 @include('customer.partials.order-heading', ['roundIsClosed' => $roundIsClosed, 'showTotal' => true])
 
-                @if ($reviewOpen)
+                @if ($orderCancelled)
+                    <p class="customer-order__review-info customer-order__review-info--closed"><x-back-office-icon name="info" /> ออเดอร์นี้ถูกยกเลิก จึงรีวิวไม่ได้</p>
+                @elseif ($reviewOpen)
                     <p class="customer-order__review-info"><x-back-office-icon name="star" /> <span>รีวิวได้ถึง @include('customer.partials.review-deadline', ['deadline' => $order->tableSession->closedRoundDeadline()])</span></p>
                 @elseif ($roundIsClosed)
                     <p class="customer-order__review-info customer-order__review-info--closed"><x-back-office-icon name="info" /> หมดเวลารีวิวแล้ว</p>
@@ -60,6 +64,8 @@
                                         <p>{{ $item->review->comment }}</p>
                                     @endif
                                 </div>
+                            @elseif ($orderCancelled)
+                                {{-- The order-level notice explains why no review form is shown. --}}
                             @elseif ($item->chargedQuantity() < 1)
                                 <p class="customer-order__review-info customer-order__review-info--closed">
                                     <x-back-office-icon name="info" /> รายการนี้ถูกตัดออกจากบิล จึงรีวิวไม่ได้

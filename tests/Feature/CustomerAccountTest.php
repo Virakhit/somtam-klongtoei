@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\BackOfficeRole;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -109,6 +110,33 @@ class CustomerAccountTest extends TestCase
         $this->post('/account/login', ['email' => 'Member@example.test', 'password' => 'password'])
             ->assertRedirect(route('customer.profile'));
         $this->assertAuthenticatedAs($existing);
+    }
+
+    public function test_database_rejects_case_variant_duplicate_even_when_the_application_check_is_bypassed(): void
+    {
+        $first = User::factory()->create(['email' => 'Race@example.test']);
+        $first->forceFill(['email_normalized' => User::normalizeEmail($first->email)])->save();
+
+        $second = new User(['name' => 'บัญชีที่สอง', 'email' => 'race@example.test', 'password' => 'password']);
+        $second->email_normalized = User::normalizeEmail($second->email);
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        $second->save();
+    }
+
+    public function test_legacy_account_with_a_duplicate_cased_email_can_still_update_its_name(): void
+    {
+        $legacy = User::factory()->create(['email' => 'Member@example.test']);
+        User::factory()->create(['email' => 'member@example.test']);
+
+        $this->actingAs($legacy)->patch('/account', [
+            'name' => 'ชื่อที่แก้แล้ว',
+            'email' => 'Member@example.test',
+        ])->assertRedirect(route('customer.profile'))->assertSessionHasNoErrors();
+
+        $legacy->refresh();
+        $this->assertSame('ชื่อที่แก้แล้ว', $legacy->name);
+        $this->assertSame('Member@example.test', $legacy->email);
     }
 
     public function test_only_the_signed_in_member_profile_can_be_updated(): void

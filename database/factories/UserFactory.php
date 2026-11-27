@@ -33,6 +33,22 @@ class UserFactory extends Factory
         ];
     }
 
+    public function configure(): static
+    {
+        return $this->afterMaking(function (User $user): void {
+            if ($user->email === null) {
+                return;
+            }
+
+            // Keep factory rows compatible with legacy accounts that already share
+            // an email when compared without case, while still normalizing unique ones.
+            $normalized = User::normalizeEmail($user->email);
+            if ($normalized !== null && User::query()->where('email_normalized', $normalized)->exists()) {
+                $user->forceFill(['email_normalized' => null]);
+            }
+        });
+    }
+
     /**
      * Indicate that the model's email address should be unverified.
      */

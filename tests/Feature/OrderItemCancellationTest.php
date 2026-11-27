@@ -26,6 +26,7 @@ use App\Services\Reports\SalesReportPeriod;
 use App\Services\Reports\SalesReportService;
 use App\Services\TableSessionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -229,6 +230,36 @@ class OrderItemCancellationTest extends TestCase
             ->assertSee('฿80.00')
             ->assertSee('ตัดออก 1 จาก 2')
             ->assertDontSee('฿160.00');
+    }
+
+    public function test_round_subtotal_is_read_as_a_single_consistent_statement(): void
+    {
+        $round = $this->openRound('โต๊ะ E05');
+        $menu = $this->menu('ส้มตำแซ่บ', 8000);
+        $order = app(OrderService::class)->placeFromQr($round->qr_token, $this->lines($menu, 2))['order'];
+        $item = $order->items()->sole();
+        $staff = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
+        $checkout = app(CheckoutService::class);
+        $quote = $checkout->quote($round);
+
+        app(OrderItemCancellationService::class)->cancel(
+            $round->id,
+            $item->id,
+            1,
+            OrderItemCancellationReason::Missing,
+            (string) Str::uuid(),
+            $quote->version(),
+            8000,
+            $staff,
+        );
+
+        DB::enableQueryLog();
+        $subtotal = app(OrderService::class)->subtotalSatang($round->id);
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $this->assertSame(8000, $subtotal);
+        $this->assertCount(1, $queries);
     }
 
     private function previewUrl(TableSession $round, OrderItem $item): string

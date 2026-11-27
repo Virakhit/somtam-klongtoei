@@ -92,13 +92,18 @@ class OrderService
     public function subtotalSatang(int $tableSessionId): int
     {
         $orders = Order::query()->billable()->where('table_session_id', $tableSessionId);
-        $original = (int) (clone $orders)->sum('total_satang');
-        $cancelled = (int) OrderItem::query()
-            ->whereIn('order_id', (clone $orders)->select('id'))
-            ->selectRaw('COALESCE(SUM(unit_price_satang * cancelled_quantity), 0) AS cancelled')
-            ->value('cancelled');
+        $adjustments = OrderItem::query()
+            ->whereIn('order_id', (clone $orders)->select('orders.id'))
+            ->where('cancelled_quantity', '>', 0)
+            ->groupBy('order_id')
+            ->selectRaw('order_id, SUM(unit_price_satang * cancelled_quantity) AS cancelled_satang');
 
-        return $original - $cancelled;
+        // Read the orders and their adjustments in one statement so a concurrent
+        // cancellation cannot land between two separate totals.
+        return (int) $orders
+            ->leftJoinSub($adjustments, 'item_adjustments', 'item_adjustments.order_id', '=', 'orders.id')
+            ->selectRaw('COALESCE(SUM(orders.total_satang - COALESCE(item_adjustments.cancelled_satang, 0)), 0) AS subtotal')
+            ->value('subtotal');
     }
 
     /** @return array{order: Order, replayed: bool} */

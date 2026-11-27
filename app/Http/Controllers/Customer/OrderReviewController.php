@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Customer;
 
+use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Review;
@@ -30,6 +31,7 @@ class OrderReviewController extends Controller
     {
         $member = $request->user();
         $owned = Order::query()->where('customer_user_id', $member->id)->findOrFail($order);
+        abort_if($owned->status === OrderStatus::Cancelled, 409, 'ออเดอร์นี้ถูกยกเลิก จึงรีวิวไม่ได้');
         $line = $owned->items()->findOrFail($item);
         abort_if($line->chargedQuantity() < 1, 409, 'รายการนี้ถูกตัดออกจากบิล จึงรีวิวไม่ได้');
         abort_if($owned->tableSession->closed_at === null, 409, 'เขียนรีวิวได้หลังปิดรอบโต๊ะ');

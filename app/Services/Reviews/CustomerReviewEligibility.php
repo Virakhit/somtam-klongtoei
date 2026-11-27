@@ -2,6 +2,7 @@
 
 namespace App\Services\Reviews;
 
+use App\Enums\OrderStatus;
 use App\Models\OrderItem;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -28,6 +29,10 @@ class CustomerReviewEligibility
         }
 
         $this->authorizeLink($member, (int) $item->getRawOriginal('order_id'), $ownership);
+
+        if ($item->order?->status === OrderStatus::Cancelled) {
+            throw ValidationException::withMessages(['rating' => 'ออเดอร์นี้ถูกยกเลิก จึงรีวิวไม่ได้']);
+        }
 
         if ($item->chargedQuantity() < 1) {
             throw ValidationException::withMessages(['rating' => 'รายการนี้ถูกตัดออกจากบิล จึงรีวิวไม่ได้']);

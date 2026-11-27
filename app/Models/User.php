@@ -21,6 +21,27 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    protected static function booted(): void
+    {
+        static::creating(function (User $user): void {
+            // Factories may mark legacy rows whose emails already differ only by case.
+            if (! array_key_exists('email_normalized', $user->getAttributes())) {
+                $user->email_normalized = self::normalizeEmail($user->email);
+            }
+        });
+
+        static::updating(function (User $user): void {
+            if (! $user->isDirty('email')) {
+                return;
+            }
+
+            $normalized = self::normalizeEmail($user->email);
+            if ($normalized !== self::normalizeEmail($user->getOriginal('email'))) {
+                $user->email_normalized = $normalized;
+            }
+        });
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -48,6 +69,13 @@ class User extends Authenticatable
         $username = trim((string) $this->username);
 
         return $name !== '' ? $name : ($username !== '' ? $username : null);
+    }
+
+    public static function normalizeEmail(?string $email): ?string
+    {
+        $email = trim((string) $email);
+
+        return $email === '' ? null : Str::lower($email);
     }
 
     public static function emailInUse(string $email, ?int $ignoreUserId = null): bool
