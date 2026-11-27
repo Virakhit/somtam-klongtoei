@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\BackOfficeRole;
+use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PromotionDiscountType;
 use App\Models\MenuItem;
@@ -157,6 +158,7 @@ class ClosedRoundReceiptTest extends TestCase
     private function confirm(TableSession $round, User $cashier, PaymentMethod $method, int $received): Payment
     {
         $checkout = app(CheckoutService::class);
+        Order::query()->whereBelongsTo($round)->billable()->update(['status' => OrderStatus::Served->value]);
 
         return $checkout->confirm($round, $cashier, $checkout->quote($round)->version(), $received, $method);
     }

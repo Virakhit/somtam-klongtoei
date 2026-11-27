@@ -8,5 +8,5 @@ Route::prefix('takeaway')->name('takeaway.')->middleware(QrOrderHeaders::class)-
     Route::get('/', [PickupController::class, 'index'])->name('index')->block();
     Route::post('/orders', [PickupController::class, 'store'])->middleware('throttle:20,1,pickup-submit')->name('store')->block();
     Route::get('/orders/{order}', [PickupController::class, 'show'])->whereNumber('order')
-        ->middleware('throttle:90,1,pickup-status')->name('show');
+        ->middleware('throttle:pickup-status')->name('show')->block();
 });

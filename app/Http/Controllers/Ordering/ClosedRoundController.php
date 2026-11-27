@@ -19,19 +19,23 @@ class ClosedRoundController extends Controller
             return response()->view('ordering.table-context', ['tableSession' => null], 404);
         }
 
-        if ($round->closed_at === null) {
+        $reviewOpen = $round->isWithinClosedRoundWindow();
+        $payment = $round->closed_at === null || $reviewOpen ? $receipts->confirmedPayment($round) : null;
+        $waitingForFood = $round->closed_at === null && $payment !== null;
+        if ($round->closed_at === null && ! $waitingForFood) {
             return to_route('ordering.orders.create', $token);
         }
 
         $member = $this->isMember($request);
         $canUseCustomerAccount = $request->user() === null || $member;
-        $reviewOpen = $round->isWithinClosedRoundWindow();
 
         return response()->view('ordering.closed-round', [
             'token' => $token,
             'deadline' => $round->closedRoundDeadline(),
             'reviewOpen' => $reviewOpen,
-            'payment' => $reviewOpen ? $receipts->confirmedPayment($round) : null,
+            'payment' => $payment,
+            'waitingForFood' => $waitingForFood,
+            'closedWithoutPayment' => $payment === null && $round->unpaidClosure()->exists(),
             'member' => $member,
             'canUseCustomerAccount' => $canUseCustomerAccount,
             'orders' => $reviewOpen && $canUseCustomerAccount ? $claim->claimableOrders($round) : collect(),
@@ -51,7 +55,7 @@ class ClosedRoundController extends Controller
                 : to_route('ordering.orders.thanks', $token);
         }
 
-        $request->session()->forget([OrderClaim::SESSION_KEY, 'customer_qr_menu']);
+        $request->session()->forget('customer_qr_menu');
         $request->session()->put(OrderClaim::REVIEW_ROUND_SESSION, $round->id);
 
         return to_route('customer.login');

@@ -3,12 +3,11 @@
 namespace Tests\Feature\Promotions;
 
 use App\Enums\BackOfficeRole;
-use App\Enums\OrderSource;
-use App\Enums\OrderStatus;
-use App\Models\Order;
+use App\Models\MenuItem;
 use App\Models\Promotion;
 use App\Models\Table;
 use App\Models\User;
+use App\Services\OrderService;
 use App\Services\Payments\CheckoutService;
 use App\Services\TableSessionService;
 use Carbon\CarbonImmutable;
@@ -26,15 +25,12 @@ class PromotionCheckoutTest extends TestCase
         $first = $sessions->open(Table::query()->create(['name' => 'โต๊ะ 1']));
         $second = $sessions->open(Table::query()->create(['name' => 'โต๊ะ 2']));
 
-        // Provide the persisted subtotals that checkout consumes from the orders module.
         foreach ([[$first, 20000], [$second, 10000]] as [$session, $subtotal]) {
-            Order::query()->create([
-                'table_session_id' => $session->id,
-                'source' => OrderSource::Qr,
-                'status' => OrderStatus::Pending,
-                'total_satang' => $subtotal,
+            $menu = MenuItem::create(['name' => 'เมนูทดสอบโต๊ะ '.$session->id, 'price_satang' => $subtotal]);
+            // Leave the checkout client's browser separate from the guests who ordered.
+            app(OrderService::class)->placeForStaff($session, User::factory()->create(['back_office_role' => BackOfficeRole::Employee]), [
                 'request_id' => (string) Str::uuid(),
-                'request_hash' => hash('sha256', (string) $session->id),
+                'items' => [['menu_item_id' => $menu->id, 'quantity' => 1]],
             ]);
         }
 
@@ -87,9 +83,9 @@ class PromotionCheckoutTest extends TestCase
             'net_satang' => 17000,
             'confirmed_by' => $employee->id,
         ]);
-        $this->assertNotNull($first->refresh()->closed_at);
+        $this->assertNull($first->refresh()->closed_at);
         $this->assertNull($second->refresh()->closed_at);
-        $this->post($select, ['promotion_id' => $fixed->id])->assertNotFound();
+        $this->post($select, ['promotion_id' => $fixed->id])->assertConflict();
     }
 
     private function promotion(CarbonImmutable $at, string $name, string $type, int $value): Promotion

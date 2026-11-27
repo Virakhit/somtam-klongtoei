@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Order;
 use App\Models\TableSession;
 use Illuminate\Support\Facades\Session;
 
@@ -24,5 +25,11 @@ final class GuestOrderOwnership
     public static function existingHashFor(TableSession $round): ?string
     {
         return Session::has(self::SESSION_KEY) ? self::hashFor($round) : null;
+    }
+
+    public static function claimProof(Order $order): ?string
+    {
+        return $order->guest_owner_hash === null ? null
+            : hash_hmac('sha256', 'claim:'.$order->id, $order->guest_owner_hash);
     }
 }

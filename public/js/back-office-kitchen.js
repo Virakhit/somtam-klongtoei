@@ -66,7 +66,9 @@
 
     function updateControls() {
         const canAdvance = connection.dataset.state === 'online' && !saving;
-        board.querySelectorAll('[data-next-status]').forEach(button => { button.disabled = !canAdvance; });
+        board.querySelectorAll('[data-next-status]').forEach(button => {
+            button.disabled = !canAdvance || button.hasAttribute('data-stock-blocked');
+        });
         confirmServed.disabled = !canAdvance;
         refreshButton.disabled = saving;
     }
@@ -93,7 +95,7 @@
 
             return {
                 status: response.status,
-                data: response.ok ? await response.json() : null,
+                data: response.ok || response.status === 422 ? await response.json() : null,
                 serverDate: Date.parse(response.headers.get('Date')),
             };
         } finally {
@@ -251,6 +253,12 @@
                 if (connection.dataset.state !== 'restricted') {
                     tell(`ออเดอร์ #${id} เปลี่ยนสถานะหรือรอบโต๊ะปิดแล้ว${loaded ? ' โหลดคิวล่าสุดแล้ว' : ''}`, 'warning');
                 }
+                return;
+            }
+
+            if (result.status === 422 && result.data?.errors?.stock?.[0]) {
+                tell(result.data.errors.stock[0], 'warning');
+                await refresh();
                 return;
             }
 

@@ -4,23 +4,26 @@ namespace App\Http\Controllers;
 
 use App\Enums\BackOfficeRole;
 use App\Models\User;
-use App\Support\ShopDashboardPreview;
+use App\Services\Reports\SalesReportPeriod;
+use App\Support\ShopDashboard;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
 class BackOfficeDashboardController extends Controller
 {
-    public function shop(Request $request): View
+    public function shop(Request $request, ShopDashboard $dashboard): View
     {
         $period = $request->query('period') === 'yesterday' ? 'yesterday' : 'today';
-        $today = CarbonImmutable::today('Asia/Bangkok');
+        $today = CarbonImmutable::today(SalesReportPeriod::TIMEZONE);
+        $date = $period === 'today' ? $today : $today->subDay();
+        $day = $date->toDateString();
 
         return view('back-office.workspace', [
             'role' => BackOfficeRole::Shop,
             'period' => $period,
-            'date' => $period === 'today' ? $today : $today->subDay(),
-            'preview' => ShopDashboardPreview::snapshot($period),
+            'date' => $date,
+            'dashboard' => $dashboard->snapshot(new SalesReportPeriod($day, $day)),
         ]);
     }
 

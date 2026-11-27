@@ -18,6 +18,7 @@
         <p class="kitchen-empty" data-lane-empty @if ($lane['orders']->isNotEmpty()) hidden @endif>{{ $emptyMessages[$status->value] }}</p>
         <div class="kitchen-tickets" data-lane-tickets>
             @foreach ($lane['orders'] as $order)
+                @php($shortages = $stockShortages[$order->id] ?? [])
                 <article class="kitchen-ticket" id="kitchen-order-{{ $order->id }}" data-order-id="{{ $order->id }}"
                     data-status="{{ $status->value }}" data-update-url="{{ route('back-office.orders.update', $order) }}"
                     aria-labelledby="kitchen-order-title-{{ $order->id }}">
@@ -42,7 +43,7 @@
                     <ul class="kitchen-items" role="list">
                         @foreach ($order->items as $item)
                             <li>
-                                <span class="kitchen-quantity" aria-label="จำนวน {{ $item->quantity }}">×{{ $item->quantity }}</span>
+                                <span class="kitchen-quantity" aria-label="จำนวน {{ $item->preparationQuantity() }}">×{{ $item->preparationQuantity() }}</span>
                                 <div>
                                     <strong>{{ $item->menu_item_name }}</strong>
                                     @foreach (collect($item->options_snapshot ?? [])->sortBy(fn ($option) => ($option['type'] ?? null) !== \App\Models\MenuOption::SPICE) as $option)
@@ -60,11 +61,14 @@
                     </ul>
 
                     <footer class="kitchen-ticket-action">
+                        @include('back-office.orders.stock-shortage')
                         @if ($order->isPickup() && $status === \App\Enums\OrderStatus::Ready)
                             <a class="kitchen-primary" href="{{ route('back-office.pickups.show', $order) }}">ไปหน้ารับชำระและส่งมอบ</a>
                         @else
                             @php($action = $order->isPickup() && $status === \App\Enums\OrderStatus::Preparing ? 'ทำเสร็จ พร้อมรับ' : $lane['action'])
+                            @php($action = $shortages && ! $automaticStockPause ? 'ตรวจของแล้ว · '.$action : $action)
                             <button class="kitchen-primary" type="button" data-next-status="{{ $status->next()->value }}" disabled
+                                @if ($shortages && $automaticStockPause) data-stock-blocked @endif
                                 @if ($status === \App\Enums\OrderStatus::Ready) aria-haspopup="dialog" @endif
                                 aria-label="{{ $action }} #{{ $order->id }}">{{ $action }}</button>
                         @endif

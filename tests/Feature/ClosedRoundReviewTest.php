@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\BackOfficeRole;
 use App\Enums\OrderItemCancellationReason;
+use App\Enums\OrderStatus;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Review;
@@ -210,7 +211,7 @@ class ClosedRoundReviewTest extends TestCase
             $staff,
         );
 
-        $this->closeThroughPayment();
+        app(CheckoutService::class)->closeWithoutPayment($this->round, $staff, 'ตัดออกทั้งออเดอร์');
         $history = route('customer.orders.index', ['round' => $this->round->id]);
 
         $this->actingAs($member)->get($history)->assertOk()
@@ -277,6 +278,7 @@ class ClosedRoundReviewTest extends TestCase
     private function closeThroughPayment(): void
     {
         $checkout = app(CheckoutService::class);
+        Order::query()->whereBelongsTo($this->round)->billable()->update(['status' => OrderStatus::Served->value]);
         $quote = $checkout->quote($this->round);
         $checkout->confirm($this->round, User::factory()->create(['back_office_role' => BackOfficeRole::Shop]), $quote->version(), $quote->netSatang());
     }

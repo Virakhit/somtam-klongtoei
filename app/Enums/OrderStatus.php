@@ -11,6 +11,11 @@ enum OrderStatus: string
     case Served = 'served';
     case Cancelled = 'cancelled';
 
+    public function isAwaitingPreparation(): bool
+    {
+        return $this === self::Pending || $this === self::Accepted;
+    }
+
     public function label(): string
     {
         return match ($this) {

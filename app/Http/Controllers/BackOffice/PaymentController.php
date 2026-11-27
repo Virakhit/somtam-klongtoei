@@ -23,17 +23,24 @@ class PaymentController extends Controller
     {
         abort_unless($request->user()->canAny(['access-shop', 'access-admin', 'access-employee']), 403);
 
-        $rounds = TableSession::query()->forTables()->open()->with('table')->orderBy('id')->get();
+        $rounds = TableSession::query()->forTables()->open()->with('table')->withExists('payment')->orderBy('id')->get();
         $sessionId = $request->filled('session') ? $request->integer('session') : null;
-        $selected = $sessionId === null ? $rounds->first() : $rounds->find($sessionId);
+        $selected = $sessionId === null
+            ? ($rounds->first(fn (TableSession $round) => ! $round->hasPayment()) ?? $rounds->first())
+            : $rounds->find($sessionId);
         $quote = $selected ? $checkout->quote($selected, withOrders: true) : null;
         $quote?->orders?->load('placedBy:id,name,username');
 
         $payments = Payment::query()->whereHas('tableSession', fn ($session) => $session->forTables())
             ->with(['tableSession.table', 'confirmer:id,name,username']);
         $recentPayments = (clone $payments)->orderByDesc('confirmed_at')->orderByDesc('id')->limit(15)->get();
-        $shownPayment = $sessionId !== null && $quote === null
-            ? ($recentPayments->firstWhere('table_session_id', $sessionId) ?? $payments->where('table_session_id', $sessionId)->first())
+        $shownSessionId = $sessionId ?? $selected?->id;
+        $shownPayment = $shownSessionId !== null && $quote === null
+            ? ($recentPayments->firstWhere('table_session_id', $shownSessionId) ?? $payments->where('table_session_id', $shownSessionId)->first())
+            : null;
+        $unpaidClosedRound = $shownSessionId !== null && $quote === null && $shownPayment === null
+            ? TableSession::query()->forTables()->whereNotNull('closed_at')->whereHas('unpaidClosure')
+                ->with(['table', 'unpaidClosure.closer:id,name,username'])->find($shownSessionId)
             : null;
 
         $paymentSettings = ShopPaymentSetting::current();
@@ -47,6 +54,7 @@ class PaymentController extends Controller
             'paymentSettings' => $paymentSettings,
             'recentPayments' => $recentPayments,
             'shownPayment' => $shownPayment,
+            'unpaidClosedRound' => $unpaidClosedRound,
             'shownCancellations' => $shownPayment ? OrderItemCancellation::query()
                 ->where('table_session_id', $shownPayment->table_session_id)->with('orderItem')->latest('id')->get() : collect(),
         ]);
@@ -91,11 +99,32 @@ class PaymentController extends Controller
             return $redirect->withErrors($errors);
         }
 
-        $message = 'บันทึกการยืนยันยอดและปิดรอบโต๊ะแล้ว';
+        $message = $payment->tableSession->closed_at === null
+            ? 'บันทึกรับชำระแล้ว · โต๊ะจะว่างเมื่อเสิร์ฟครบ'
+            : 'บันทึกการยืนยันยอดและปิดรอบโต๊ะแล้ว';
         if ($payment->payment_method === PaymentMethod::Cash) {
             $message .= ' · เงินทอน '.CheckoutQuote::baht($payment->cash_received_satang - $payment->net_satang).' บาท';
         }
 
         return $redirect->with('payment_status', $message);
+    }
+
+    public function closeWithoutPayment(Request $request, TableSession $tableSession, CheckoutService $checkout): RedirectResponse
+    {
+        abort_unless($request->user()->canAny(['access-shop', 'access-admin', 'access-employee']), 403);
+
+        $redirect = to_route('back-office.payments.index', ['session' => $tableSession->id]);
+        try {
+            $input = $request->validate(['close_reason' => ['required', 'string', 'max:500']], [
+                'close_reason.required' => 'กรุณากรอกเหตุผลที่ปิดรอบ',
+                'close_reason.string' => 'กรุณากรอกเหตุผลเป็นข้อความ',
+                'close_reason.max' => 'เหตุผลต้องยาวไม่เกิน 500 ตัวอักษร',
+            ]);
+            $checkout->closeWithoutPayment($tableSession, $request->user(), $input['close_reason']);
+        } catch (ValidationException $exception) {
+            return $redirect->withErrors($exception->errors())->withInput($request->only('close_reason'));
+        }
+
+        return $redirect->with('payment_status', 'ปิดรอบโต๊ะโดยไม่รับชำระแล้ว');
     }
 }

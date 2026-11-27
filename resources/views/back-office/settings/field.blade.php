@@ -10,7 +10,9 @@
 <div class="workspace-field shop-settings-field">
     <label for="{{ $id }}">
         {{ $label }}
-        <span>{{ $field === 'name' ? '(จำเป็น)' : '(ไม่บังคับ)' }}</span>
+        @if ($type !== 'select')
+            <span>{{ $field === 'name' ? '(จำเป็น)' : '(ไม่บังคับ)' }}</span>
+        @endif
     </label>
     @if ($type === 'textarea')
         <textarea id="{{ $id }}" name="{{ $field }}" rows="3" maxlength="{{ $max }}"
@@ -18,6 +20,17 @@
             @if ($describedBy) aria-describedby="{{ $describedBy }}" @endif
             @if ($error) aria-invalid="true" @endif
             data-settings-saved="{{ $saved[$field] }}">{{ "\n" }}{{ $values[$field] }}</textarea>
+    @elseif ($type === 'select')
+        <select id="{{ $id }}" name="{{ $field }}" required data-settings-saved="{{ $saved[$field] }}"
+            @if ($describedBy) aria-describedby="{{ $describedBy }}" @endif
+            @if ($error) aria-invalid="true" @endif>
+            @if ($error)
+                <option value="" disabled selected>เลือกวิธีจัดการสต็อก</option>
+            @endif
+            @foreach ($fields[$field]['options'] as $option)
+                <option value="{{ $option->value }}" @selected($values[$field] === $option->value)>{{ $option->label() }}</option>
+            @endforeach
+        </select>
     @else
         <input id="{{ $id }}" name="{{ $field }}" type="{{ $type }}" value="{{ $values[$field] }}"
             autocomplete="{{ $autocomplete }}" maxlength="{{ $max }}" @required($field === 'name')

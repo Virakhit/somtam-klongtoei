@@ -52,6 +52,9 @@
                                 <span class="table-state table-state--{{ $closedAt ? 'closed' : 'open' }}">
                                     {{ $closedAt ? 'ปิดแล้ว' : 'เปิดรอบอยู่' }}
                                 </span>
+                                @if ($session->unpaid_closure_exists)
+                                    <a class="table-action table-action--plain" href="{{ route('back-office.payments.index', ['session' => $session->id]) }}">ดูเหตุผลที่ปิดโดยไม่รับชำระ</a>
+                                @endif
                             </div>
                             <dl class="table-history__times">
                                 <div>

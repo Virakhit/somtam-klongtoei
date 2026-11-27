@@ -200,7 +200,7 @@
 
 .overview-snapshot__head { padding-block-start: 17px; border-block-start: 1px solid var(--line); }
 .overview-snapshot__head p { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
-.overview-sample, .overview-total {
+.overview-total {
     display: inline-flex;
     align-items: center;
     min-height: 25px;
@@ -210,7 +210,6 @@
     font-weight: 700;
 }
 
-.overview-sample { color: var(--muted); background: var(--line); }
 .overview-total { color: var(--green-dark); background: var(--green-light); }
 
 .overview-filters { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -331,7 +330,9 @@
     color: var(--overview-accent-ink);
     background: var(--overview-accent-surface);
 }
+.overview-table--paid { color: var(--green-dark); background: var(--green-light); }
 .overview-empty { padding-block: 17px; color: var(--muted); }
+.overview-order-history { margin-block-start: 16px; }
 
 .overview-records { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
 .overview-records :is(th, td) { padding: 8px 5px; border-block-end: 1px solid var(--line); text-align: start; vertical-align: middle; overflow-wrap: anywhere; }
@@ -411,6 +412,7 @@
     background: linear-gradient(var(--overview-green-brand), var(--green));
 }
 .overview-chart__labels { margin-block-start: 3px; }
+.overview-chart--hourly .overview-chart__labels > :not(:nth-child(4n + 1)) { visibility: hidden; }
 .overview-chart__details summary {
     display: flex;
     align-items: center;
@@ -430,7 +432,6 @@
 @media (max-width: 1120px) {
     .overview-admin-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .overview-shortcuts { grid-template-columns: minmax(0, 1fr); }
-    .overview-chart--hourly .overview-chart__labels > :nth-child(even) { visibility: hidden; }
 }
 
 @media (max-width: 930px) {

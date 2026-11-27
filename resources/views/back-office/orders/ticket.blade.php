@@ -29,6 +29,11 @@
         @endforeach
     </ul>
 
+    @php
+        $shortages = $stockShortages[$order->id] ?? [];
+    @endphp
+    @include('back-office.orders.stock-shortage')
+
     <div class="orders-queue-ticket__end">
         <strong>รวม ฿{{ number_format($order->chargedTotalSatang() / 100, 2) }}</strong>
         @if (! $roundClosed && $order->status !== \App\Enums\OrderStatus::Cancelled)
@@ -41,22 +46,29 @@
                             \App\Enums\OrderStatus::Ready => 'แจ้งพร้อมเสิร์ฟ',
                             \App\Enums\OrderStatus::Served => 'บันทึกว่าเสิร์ฟแล้ว',
                         };
+                        $actionLabel = $shortages && ! $automaticStockPause ? 'ตรวจของแล้ว · '.$actionLabel : $actionLabel;
                     @endphp
                     <form action="{{ route('back-office.orders.update', $order) }}" method="post" data-advance-order>
                         @csrf
                         @method('PATCH')
                         <button @class(['orders-button', $order->status === \App\Enums\OrderStatus::Pending ? 'orders-button--primary' : 'orders-button--secondary'])
                             name="status" value="{{ $next->value }}"
+                            @disabled($shortages && $automaticStockPause)
                             data-next-label="{{ $next->label() }}">{{ $actionLabel }}</button>
                     </form>
+                    @if ($shortages && $automaticStockPause)
+                        <a href="{{ url()->full() }}#order-{{ $order->id }}" data-order-refresh class="orders-button orders-button--quiet">ตรวจสต็อกอีกครั้ง</a>
+                    @endif
                 @endif
-                @can('cancel', $order)
-                    <form action="{{ route('back-office.orders.cancel', $order) }}" method="post" data-cancel-order="#{{ $order->id }}">
-                        @csrf
-                        @method('PATCH')
-                        <button class="orders-button orders-button--danger">ยกเลิกออเดอร์</button>
-                    </form>
-                @endcan
+                @if (! ($roundPaid ?? false))
+                    @can('cancel', $order)
+                        <form action="{{ route('back-office.orders.cancel', $order) }}" method="post" data-cancel-order="#{{ $order->id }}">
+                            @csrf
+                            @method('PATCH')
+                            <button class="orders-button orders-button--danger">ยกเลิกออเดอร์</button>
+                        </form>
+                    @endcan
+                @endif
             </div>
         @endif
     </div>

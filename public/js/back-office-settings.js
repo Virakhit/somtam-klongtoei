@@ -3,6 +3,7 @@ const shopSettings = document.querySelector('[data-shop-settings]');
 if (shopSettings) {
     const form = shopSettings.querySelector('[data-shop-settings-form]');
     const fields = [...form.querySelectorAll('[data-settings-saved]')];
+    const initialValues = new Map(fields.map(field => [field, field.value.trim()]));
     const save = form.querySelector('[data-settings-save]');
     const saveLabel = save.textContent;
     const state = form.querySelector('[data-settings-state]');
@@ -55,16 +56,17 @@ if (shopSettings) {
         for (const field of fields) {
             const value = field.value.trim();
             const preview = shopSettings.querySelector('[data-settings-preview="' + field.name + '"]');
-            preview.textContent = value || preview.dataset.emptyName || '';
-
-            if (field.name !== 'name') {
-                preview.parentElement.hidden = value === '';
-                hasContacts ||= value !== '';
+            if (preview) {
+                preview.textContent = value || preview.dataset.emptyName || '';
+                if (field.name !== 'name') {
+                    preview.parentElement.hidden = value === '';
+                    hasContacts ||= value !== '';
+                }
             }
 
             const fieldError = document.getElementById(field.id + '-error');
             if (fieldError) {
-                const showError = value === field.defaultValue.trim();
+                const showError = value === initialValues.get(field);
                 const hint = document.getElementById(field.id + '-hint');
                 const errorLink = errorSummary.querySelector('[data-settings-error-link="' + field.name + '"]');
 

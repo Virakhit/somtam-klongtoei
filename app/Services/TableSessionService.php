@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\OrderStatus;
+use App\Models\Order;
 use App\Models\Table;
 use App\Models\TableSession;
 use Carbon\CarbonInterface;
@@ -69,5 +71,23 @@ class TableSessionService
 
         $session->closed_at = $confirmedAt;
         $session->save();
+    }
+
+    /** The caller holds the checkout round lock until the transaction commits. */
+    public function closePaidTableWhenFulfilled(TableSession $session, CarbonInterface $at): void
+    {
+        if ($session->isPickup() || ! $session->hasPayment()) {
+            return;
+        }
+
+        $hasUnfinishedOrders = Order::query()->whereBelongsTo($session)
+            ->whereNotIn('status', [OrderStatus::Served, OrderStatus::Cancelled])
+            // Match the kitchen when every unit was removed before preparation.
+            ->whereHas('items', fn ($items) => $items->needsPreparation())
+            ->exists();
+
+        if (! $hasUnfinishedOrders) {
+            $this->closeAfterPayment($session->id, $at);
+        }
     }
 }

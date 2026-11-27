@@ -15,7 +15,7 @@ class TableQrController extends Controller
         $session = $sessions->resolveRoundForReview($token);
         $headers = ['Cache-Control' => 'no-store, private', 'Referrer-Policy' => 'no-referrer'];
 
-        if ($session?->closed_at !== null) {
+        if ($session?->acceptsOrders() === false) {
             return to_route('ordering.orders.thanks', ['token' => $token], headers: $headers);
         }
 

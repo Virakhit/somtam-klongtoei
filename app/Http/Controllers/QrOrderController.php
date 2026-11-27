@@ -37,7 +37,7 @@ class QrOrderController extends Controller
             return response()->view('ordering.table-context', ['tableSession' => null], 404);
         }
 
-        if ($session->closed_at !== null) {
+        if (! $session->acceptsOrders()) {
             return to_route('ordering.orders.thanks', $token);
         }
 
@@ -66,6 +66,9 @@ class QrOrderController extends Controller
         $session = $sessions->resolveToken($token);
         if ($session === null) {
             return response()->view('ordering.table-context', ['tableSession' => null], 404);
+        }
+        if (! $session->acceptsOrders()) {
+            return to_route('ordering.orders.thanks', $token);
         }
 
         $guestHash = GuestOrderOwnership::hashFor($session);
@@ -151,7 +154,7 @@ class QrOrderController extends Controller
         try {
             $result = $orders->placeFromQr($token, $request->all());
         } catch (HttpExceptionInterface $exception) {
-            if (! in_array($exception->getStatusCode(), [404, 409], true) || $sessions->resolveRoundForReview($token)?->closed_at === null) {
+            if (! in_array($exception->getStatusCode(), [404, 409], true) || $sessions->resolveRoundForReview($token)?->acceptsOrders() !== false) {
                 throw $exception;
             }
 

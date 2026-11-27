@@ -163,7 +163,7 @@ class OrderIntakeTest extends TestCase
         $this->assertDatabaseCount('order_items', 0);
     }
 
-    public function test_confirmed_payment_prevents_inserts_replays_cancellations_and_status_changes(): void
+    public function test_confirmed_payment_freezes_orders_but_allows_fulfilment_and_releases_the_table(): void
     {
         $session = $this->openRound();
         $item = $this->menuItem();
@@ -174,19 +174,34 @@ class OrderIntakeTest extends TestCase
         $checkout = app(CheckoutService::class);
         $quote = $checkout->quote($session);
         $payment = $checkout->confirm($session, $admin, $quote->version(), 7425);
-        $this->assertNotNull($session->fresh()->closed_at);
+        $this->assertNull($session->fresh()->closed_at);
         $this->assertSame(7425, $payment->net_satang);
 
-        $newRound = app(TableSessionService::class)->open($session->table);
-        $this->postJson($qrUrl, $this->payload($item))->assertNotFound();
-        $this->postJson($qrUrl, $input)->assertNotFound();
         $thanks = route('ordering.orders.thanks', $session->qr_token);
+        $this->postJson($qrUrl, $this->payload($item))->assertConflict()->assertHeader('X-Order-Round-Closed', parse_url($thanks, PHP_URL_PATH));
+        $this->postJson($qrUrl, $input)->assertConflict();
         $this->get(route('ordering.orders.create', $session->qr_token))->assertRedirect($thanks);
-        $this->get($thanks)->assertOk()->assertDontSee($newRound->qr_token);
+        $this->get($thanks)->assertOk()->assertSee('ร้านรับชำระแล้ว กำลังรอเสิร์ฟอาหารให้ครบ')
+            ->assertSee(route('ordering.receipts.show', $session->qr_token))->assertDontSee('รีวิวอาหารที่สั่ง');
+        $this->getJson(route('ordering.receipts.export', $session->qr_token))->assertOk()->assertJsonPath('paid', '฿74.25');
+        $this->post(route('ordering.orders.promotion', $session->qr_token), ['promotion_id' => null])->assertConflict();
 
         $this->actingAs($admin)->postJson(route('back-office.orders.store', $session), $this->payload($item))->assertConflict();
+        $this->get(route('back-office.orders.create', $session))->assertConflict();
+        $this->get(route('back-office.orders.index', ['table_session_id' => $session->id]))->assertOk()
+            ->assertDontSee('สั่งแทนลูกค้า')->assertDontSee('ยกเลิกออเดอร์')->assertSee('รับออเดอร์');
         $this->patchJson(route('back-office.orders.cancel', $id))->assertConflict();
-        $this->patchJson(route('back-office.orders.update', $id), ['status' => 'accepted'])->assertConflict();
+        $this->getJson(route('back-office.orders.notifications'))->assertJsonPath('count', 1);
+        $this->travel(4)->minutes();
+        foreach (['accepted', 'preparing', 'ready', 'served'] as $status) {
+            $this->patchJson(route('back-office.orders.update', $id), ['status' => $status])->assertOk()->assertJsonPath('changed', true);
+        }
+        $this->assertEquals(now()->startOfSecond(), $session->fresh()->closed_at);
+        $this->assertTrue($session->fresh()->closed_at->greaterThan($payment->confirmed_at));
+        $newRound = app(TableSessionService::class)->open($session->table);
+        $this->assertNotSame($session->id, $newRound->id);
+        $this->postJson($qrUrl, $this->payload($item))->assertNotFound();
+        $this->get($thanks)->assertOk()->assertSee('รอบโต๊ะนี้ปิดเรียบร้อยแล้ว')->assertDontSee($newRound->qr_token);
         $this->getJson(route('back-office.orders.notifications'))->assertExactJson(['count' => 0, 'latest_url' => null]);
         $this->assertDatabaseCount('orders', 1);
         $this->assertSame(7425, app(OrderService::class)->subtotalSatang($session->id));

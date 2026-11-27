@@ -1,11 +1,12 @@
 @extends('customer.layout', ['title' => 'ขอบคุณที่ใช้บริการ'])
 
 @section('content')
+    @php($selected = auth()->guest() ? (\App\Services\Reviews\OrderClaim::guestSelection()['orders'] ?? []) : [])
     <div class="customer-closed-round">
         <header class="customer-closed-round__hero">
             <div class="customer-closed-round__copy">
                 <h1 id="customer-title">ขอบคุณที่ใช้บริการ</h1>
-                <p>รอบโต๊ะนี้ปิดเรียบร้อยแล้ว</p>
+                <p>{{ $waitingForFood ? 'ร้านรับชำระแล้ว กำลังรอเสิร์ฟอาหารให้ครบ' : 'รอบโต๊ะนี้ปิดเรียบร้อยแล้ว' }}</p>
             </div>
             <img src="{{ asset('images/som-tam-thai.webp') }}" alt="" width="768" height="512">
         </header>
@@ -14,8 +15,12 @@
             <h2 id="closed-receipt-title">บิลของรอบโต๊ะ</h2>
             @if ($payment !== null)
                 <p>ชำระแล้ว <strong class="customer-closed-round__paid">฿{{ number_format($payment->net_satang / 100, 2) }}</strong></p>
-                <p>เปิดดูรายการอาหารและบันทึกรูปได้ถึง @include('customer.partials.review-deadline')</p>
+                @unless ($waitingForFood)
+                    <p>เปิดดูรายการอาหารและบันทึกรูปได้ถึง @include('customer.partials.review-deadline')</p>
+                @endunless
                 <a class="customer-button customer-button--secondary" href="{{ route('ordering.receipts.show', $token) }}">ดูบิลและบันทึกรูป</a>
+            @elseif ($closedWithoutPayment)
+                <p>รอบนี้ปิดโดยไม่รับชำระ</p>
             @elseif (! $reviewOpen)
                 <p><strong>หมดเวลาดูบิลแล้ว</strong> รูปบิลที่บันทึกไว้ยังเปิดดูได้</p>
             @else
@@ -23,6 +28,14 @@
             @endif
         </section>
 
+        @if ($selected)
+            <div class="customer-panel customer-closed-round__review">
+                <p role="status">เลือกไว้ {{ count($selected) }} ออเดอร์</p>
+                <a class="customer-button customer-button--primary" href="{{ route('customer.login') }}">เข้าสู่ระบบหรือสมัครสมาชิกเพื่อยืนยัน</a>
+            </div>
+        @endif
+
+        @unless ($waitingForFood || $closedWithoutPayment)
         <section class="customer-panel customer-closed-round__review" aria-labelledby="closed-review-title">
             <h2 id="closed-review-title">{{ $reviewOpen ? 'รีวิวอาหารที่สั่ง' : 'หมดเวลารีวิวแล้ว' }}</h2>
             @if ($reviewOpen)
@@ -59,6 +72,7 @@
                     {{ $member ? 'ดูออเดอร์ที่เก็บไว้แล้ว' : 'เข้าสู่ระบบเพื่อดูออเดอร์ที่เก็บไว้แล้ว' }}
                 </a>
             @endif
+
         </section>
 
         @if ($orders->count() > 1)
@@ -77,5 +91,6 @@
                 </ul>
             </section>
         @endif
+        @endunless
     </div>
 @endsection

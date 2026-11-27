@@ -4,10 +4,13 @@ namespace App\Services;
 
 use App\Enums\OrderSource;
 use App\Enums\OrderStatus;
+use App\Enums\StockShortageMode;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\ShopSetting;
 use App\Models\TableSession;
 use App\Models\User;
+use App\Services\Payments\CheckoutRoundLock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
@@ -46,7 +49,7 @@ class OrderService
     public function advance(Order $order, OrderStatus $target, ?User $actor = null): bool
     {
         return DB::transaction(function () use ($order, $target, $actor): bool {
-            $this->lockOpenSession($order->table_session_id);
+            $session = $this->lockOpenSession($order->table_session_id);
             $current = Order::query()->lockForUpdate()->findOrFail($order->id);
             abort_if($current->isPickup() && $target === OrderStatus::Served, 409, 'กรุณาบันทึกรับชำระจากหน้าส่งมอบออเดอร์กลับบ้าน');
 
@@ -55,11 +58,21 @@ class OrderService
             }
 
             abort_if($current->status->next() !== $target, 409, 'สถานะออเดอร์เปลี่ยนแล้ว กรุณาโหลดรายการอีกครั้ง');
+            if ($target === OrderStatus::Accepted && ShopSetting::stockShortageMode() === StockShortageMode::PauseSales) {
+                $this->inventory->ensureStockForAcceptance($current);
+            }
+
             $current->status = $target;
             $current->save();
 
             if ($target === OrderStatus::Preparing) {
-                $this->inventory->deductForPreparation($current, $actor);
+                $this->inventory->deductForPreparation(
+                    $current, $actor, requireStock: ShopSetting::stockShortageMode() === StockShortageMode::PauseSales,
+                );
+            }
+
+            if ($target === OrderStatus::Served) {
+                $this->tableSessions->closePaidTableWhenFulfilled($session, now());
             }
 
             return true;
@@ -71,7 +84,8 @@ class OrderService
         Gate::forUser($user)->authorize('cancel', $order);
 
         DB::transaction(function () use ($order, $user): void {
-            $this->lockOpenSession($order->table_session_id);
+            $session = $this->lockOpenSession($order->table_session_id);
+            abort_if($session->hasPayment(), 409, 'รอบนี้รับชำระแล้ว จึงยกเลิกออเดอร์ไม่ได้');
             $current = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if ($current->status === OrderStatus::Cancelled) {
@@ -141,9 +155,10 @@ class OrderService
         return DB::transaction(function () use ($sessionId, $source, $userId, $lines, $requestId, $requestHash, $guestOwnerHash): array {
             $isPickup = $source === OrderSource::Pickup;
             $sessionId ??= $this->pickupSessionId($requestId);
-            $session = $this->lockSession($sessionId);
+            $session = CheckoutRoundLock::acquire($sessionId);
             abort_unless($session->isPickup() === $isPickup, 404);
             abort_if(! $isPickup && $session->closed_at !== null, 409, 'รอบโต๊ะนี้ปิดแล้ว');
+            abort_if(! $isPickup && $session->hasPayment(), 409, 'รอบโต๊ะนี้รับชำระแล้ว');
             $existing = Order::query()->where('table_session_id', $sessionId)->where('request_id', $requestId)->first();
 
             if ($existing !== null) {
@@ -166,6 +181,10 @@ class OrderService
 
                 return $line;
             }, $this->catalog->quoteLines($lines));
+
+            if (ShopSetting::stockShortageMode() === StockShortageMode::PauseSales) {
+                $this->inventory->ensureStockFor($snapshots);
+            }
 
             $order = Order::query()->create([
                 'table_session_id' => $sessionId,
@@ -196,19 +215,11 @@ class OrderService
         return TableSession::query()->forPickup()->where('pickup_request_id', $requestId)->sole()->id;
     }
 
-    private function lockOpenSession(int $sessionId): void
+    private function lockOpenSession(int $sessionId): TableSession
     {
-        $session = $this->lockSession($sessionId);
+        $session = CheckoutRoundLock::acquire($sessionId);
         abort_if($session->closed_at !== null, 409, $session->isPickup() ? 'ออเดอร์นี้ปิดแล้ว' : 'รอบโต๊ะนี้ปิดแล้ว');
-    }
 
-    private function lockSession(int $sessionId): TableSession
-    {
-        if (DB::getDriverName() === 'sqlite') {
-            // SQLite serializes writers and ignores SELECT FOR UPDATE.
-            DB::table('table_sessions')->where('id', $sessionId)->update(['id' => DB::raw('id')]);
-        }
-
-        return TableSession::query()->lockForUpdate()->findOrFail($sessionId);
+        return $session;
     }
 }

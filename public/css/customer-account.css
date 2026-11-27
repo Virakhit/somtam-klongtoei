@@ -612,6 +612,7 @@
 .customer-account .customer-claim__destination > p { margin-block-start: 8px; }
 .customer-account .customer-claim__email { display: flex; align-items: start; gap: 8px; overflow-wrap: anywhere; }
 .customer-account .customer-claim__email svg { margin-block-start: 3px; }
+.customer-account .customer-claim__orders { display: grid; gap: 16px; }
 .customer-account .customer-claim__actions { display: grid; gap: 10px; margin-block-start: 18px; }
 .customer-account .customer-recovery { display: grid; justify-items: start; gap: 14px; max-width: 38rem; }
 

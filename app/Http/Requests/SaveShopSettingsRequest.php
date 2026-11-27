@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\StockShortageMode;
+use Illuminate\Validation\Rule;
+
 class SaveShopSettingsRequest extends ShopSettingsFormRequest
 {
     protected $errorBag = 'shopProfile';
@@ -18,6 +21,7 @@ class SaveShopSettingsRequest extends ShopSettingsFormRequest
             'phone' => ['nullable', 'string', 'max:30', 'regex:/\A(?=(?:[^0-9]*[0-9]){7,15}[^0-9]*\z)\+?[0-9][0-9 ()-]*\z/'],
             'address' => ['nullable', 'string', 'max:500', 'not_regex:/\x00/'],
             'opening_hours' => ['nullable', 'string', 'max:255', 'not_regex:/\x00/'],
+            'stock_shortage_mode' => ['sometimes', 'required', Rule::enum(StockShortageMode::class)],
         ];
     }
 
@@ -29,6 +33,7 @@ class SaveShopSettingsRequest extends ShopSettingsFormRequest
             'max' => ':attributeต้องมีความยาวไม่เกิน :max ตัวอักษร',
             'not_regex' => ':attributeมีอักขระที่ใช้ไม่ได้',
             'phone.regex' => 'กรุณากรอกเบอร์โทรที่มีตัวเลข 7–15 หลัก เช่น 02-123-4567',
+            'stock_shortage_mode.enum' => 'กรุณาเลือกวิธีจัดการเมื่อวัตถุดิบไม่พอ',
         ];
     }
 
@@ -39,6 +44,7 @@ class SaveShopSettingsRequest extends ShopSettingsFormRequest
             'phone' => 'เบอร์โทรร้าน',
             'address' => 'ที่อยู่ร้าน',
             'opening_hours' => 'เวลาเปิดบริการ',
+            'stock_shortage_mode' => 'วิธีจัดการเมื่อวัตถุดิบไม่พอ',
         ];
     }
 }

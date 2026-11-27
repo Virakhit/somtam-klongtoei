@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -21,6 +23,7 @@ class OrderItem extends Model
             'unit_price_satang' => 'integer',
             'line_total_satang' => 'integer',
             'cancelled_quantity' => 'integer',
+            'preparation_cancelled_quantity' => 'integer',
         ];
     }
 
@@ -42,6 +45,17 @@ class OrderItem extends Model
     public function chargedQuantity(): int
     {
         return $this->quantity - $this->cancelled_quantity;
+    }
+
+    public function preparationQuantity(): int
+    {
+        return $this->quantity - $this->preparation_cancelled_quantity;
+    }
+
+    #[Scope]
+    protected function needsPreparation(Builder $query): void
+    {
+        $query->whereColumn('quantity', '>', 'preparation_cancelled_quantity');
     }
 
     public function chargedTotalSatang(): int

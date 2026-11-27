@@ -88,7 +88,7 @@ class PaymentCheckoutTest extends TestCase
         $token = $session->qr_token;
         $employee = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
         $shop = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
-        $this->order($session, 7555);
+        $this->order($session, 7555)->update(['status' => OrderStatus::Served]);
         $cancelled = $this->order($session, 9000);
         app(OrderService::class)->cancel($cancelled, $shop);
         $this->order($this->openTable('โต๊ะอื่น'), 9900);
@@ -168,6 +168,7 @@ class PaymentCheckoutTest extends TestCase
         $page->assertSeeTextInOrder(['บัญชีที่จะยืนยัน', $cashier->name]);
         $quote = $page->viewData('quote');
         $this->assertTrue($quote->orders->every(fn (Order $order) => $order->relationLoaded('placedBy')));
+        Order::query()->whereBelongsTo($round)->update(['status' => OrderStatus::Served->value]);
 
         $this->post(route('back-office.payments.confirm', $round), [
             'quote_version' => $quote->version(), 'received_baht' => '195.00', 'confirmed_by' => $viewer->id,
@@ -218,7 +219,7 @@ class PaymentCheckoutTest extends TestCase
     public function test_employee_confirms_cash_and_gets_server_calculated_change(string $amount, int $satang, string $change): void
     {
         $round = $this->openTable('โต๊ะเงินสด');
-        $this->order($round, 7555);
+        $this->order($round, 7555)->update(['status' => OrderStatus::Served]);
         $staff = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
         $page = $this->actingAs($staff)->get($this->index($round).'&method=cash')
             ->assertOk()->assertSee('เงินสดที่รับ')->assertSee('data-keypad', false)->assertSee('75.55 บาท');
@@ -290,11 +291,11 @@ class PaymentCheckoutTest extends TestCase
     public function test_failure_to_close_the_table_rolls_back_payment_evidence(): void
     {
         $session = $this->openTable('โต๊ะทดสอบการย้อนกลับ');
-        $this->order($session, 6000);
+        $this->order($session, 6000)->update(['status' => OrderStatus::Served]);
         $shop = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
         $quote = $this->actingAs($shop)->get($this->index($session))->viewData('quote');
 
-        $this->mock(TableSessionService::class, function ($mock) use ($session): void {
+        $this->partialMock(TableSessionService::class, function ($mock) use ($session): void {
             $mock->shouldReceive('closeAfterPayment')->once()->with($session->id, \Mockery::any())
                 ->andReturnUsing(function (): never {
                     $this->assertDatabaseCount('payments', 1);
@@ -306,6 +307,86 @@ class PaymentCheckoutTest extends TestCase
             ->assertSessionHasErrors('checkout');
         $this->assertDatabaseCount('payments', 0);
         $this->assertDatabaseHas('table_sessions', ['id' => $session->id, 'closed_at' => null]);
+    }
+
+    public function test_empty_round_close_requires_an_authorized_staff_member_and_reason_then_releases_the_table(): void
+    {
+        $this->freezeTime();
+        $round = $this->openTable('โต๊ะไม่มีรายการ');
+        $previousToken = $round->qr_token;
+        $close = route('back-office.payments.close-without-payment', $round);
+        $reason = 'ลูกค้าแจ้งว่าไม่ใช้โต๊ะแล้ว';
+
+        $this->post($close, ['close_reason' => $reason])->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->create())->post($close, ['close_reason' => $reason])->assertForbidden();
+        $staff = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
+        $this->actingAs($staff)->get($this->index($round))->assertOk()->assertSee($close)
+            ->assertSee('ปิดรอบโดยไม่รับชำระ');
+        $this->post($close, ['close_reason' => '  '])->assertSessionHasErrors('close_reason');
+        $this->assertNull($round->fresh()->closed_at);
+
+        $this->post($close, ['close_reason' => $reason, 'closed_by' => 0])
+            ->assertRedirect($this->index($round))->assertSessionHasNoErrors();
+        $this->assertEquals(now()->startOfSecond(), $round->refresh()->closed_at);
+        $this->assertNull($round->table->activeSession()->first());
+        $this->assertDatabaseHas('table_session_closures', [
+            'table_session_id' => $round->id, 'closed_by' => $staff->id, 'reason' => $reason,
+        ]);
+        $this->post($close, ['close_reason' => 'เปลี่ยนเหตุผลย้อนหลัง'])->assertSessionHasErrors('checkout');
+        $this->assertDatabaseCount('table_session_closures', 1);
+        $this->assertDatabaseCount('payments', 0);
+        $this->get($this->index($round))->assertOk()->assertSee($staff->name)->assertSee($reason);
+        $this->get(route('back-office.tables.history', $round->table))->assertOk()->assertSee($this->index($round));
+        $this->get(route('ordering.orders.thanks', $previousToken))->assertOk()->assertSee('รอบนี้ปิดโดยไม่รับชำระ')
+            ->assertDontSee($reason)->assertDontSee(route('ordering.receipts.show', $previousToken));
+        $this->get(route('ordering.receipts.show', $previousToken))->assertNotFound();
+
+        $this->post(route('back-office.tables.sessions.store', $round->table))->assertRedirect();
+        $new = $round->table->activeSession()->sole();
+        $this->assertNotSame($round->id, $new->id);
+        $this->assertNotSame($previousToken, $new->qr_token);
+        $menu = MenuItem::create(['name' => 'ส้มตำ', 'price_satang' => 5000, 'is_available' => true]);
+        $input = ['request_id' => (string) Str::uuid(), 'items' => [['menu_item_id' => $menu->id, 'quantity' => 1]]];
+        $this->postJson(route('ordering.orders.store', $previousToken), $input)->assertNotFound();
+        $this->postJson(route('ordering.orders.store', $new->qr_token), $input)->assertCreated();
+        $this->assertDatabaseHas('orders', ['table_session_id' => $new->id]);
+    }
+
+    public function test_only_fully_cancelled_orders_qualify_for_unpaid_close_even_when_the_current_balance_is_zero(): void
+    {
+        $round = $this->openTable('โต๊ะออเดอร์ฟรี');
+        $discountedRound = $this->openTable('โต๊ะลดเต็มยอด');
+        $staff = User::factory()->create(['back_office_role' => BackOfficeRole::Admin]);
+        $this->actingAs($staff)->get($this->index($round))->assertSee('ปิดรอบโดยไม่รับชำระ');
+        $free = $this->order($round, 0);
+        $this->order($discountedRound, 10000);
+        $promotion = $this->promotion('ลดเต็มยอด');
+        $promotion->update(['discount_value' => 10000]);
+        $this->post(route('ordering.orders.promotion', $discountedRound->qr_token), ['promotion_id' => $promotion->id])
+            ->assertSessionHasNoErrors();
+
+        foreach ([$round, $discountedRound] as $session) {
+            $page = $this->get($this->index($session))->assertOk()->assertDontSee('ปิดรอบโดยไม่รับชำระ');
+            $this->assertSame(0, $page->viewData('quote')->netSatang());
+            $this->post(route('back-office.payments.close-without-payment', $session), ['close_reason' => 'ลองใช้แบบฟอร์มเดิม'])
+                ->assertSessionHasErrors('checkout');
+            $this->assertNull($session->fresh()->closed_at);
+        }
+        $this->patch(route('back-office.orders.cancel', $free))->assertRedirect();
+        $this->get($this->index($round))->assertSee('ปิดรอบโดยไม่รับชำระ');
+        $this->post(route('back-office.payments.close-without-payment', $round), ['close_reason' => 'ยกเลิกครบ'])
+            ->assertSessionHasNoErrors();
+        $this->assertNotNull($round->fresh()->closed_at);
+        $this->assertDatabaseCount('payments', 0);
+
+        $quote = $this->get($this->index($discountedRound))->viewData('quote');
+        $this->post(route('back-office.payments.confirm', $discountedRound), ['quote_version' => $quote->version(), 'received_baht' => '0'])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('payments', ['table_session_id' => $discountedRound->id, 'net_satang' => 0, 'discount_satang' => 10000]);
+        $this->assertNull($discountedRound->fresh()->closed_at);
+        $this->post(route('back-office.payments.close-without-payment', $discountedRound), ['close_reason' => 'รับชำระแล้ว'])
+            ->assertSessionHasErrors('checkout');
+        $this->assertDatabaseCount('table_session_closures', 1);
     }
 
     public function test_legacy_payment_redirects_to_the_original_round_history_without_leaking_checkout_data(): void

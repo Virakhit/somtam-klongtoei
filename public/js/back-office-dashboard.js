@@ -83,7 +83,7 @@ if (tablePanel) {
         if (announce) result.textContent = `แสดง ${visible.length} โต๊ะ`;
     }
 
-    filters.hidden = false;
+    filters.hidden = tables.length === 0;
     buttons.forEach(button => button.addEventListener('click', () => {
         status = button.dataset.status;
         showTables();

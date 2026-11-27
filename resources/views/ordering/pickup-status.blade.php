@@ -24,9 +24,10 @@
             <section class="pickup-card" aria-labelledby="pickup-items">
                 <h2 id="pickup-items">รายการอาหาร</h2>
                 @include('orders.pickup-items')
-                @unless ($order->status === OrderStatus::Cancelled)
-                    <p class="pickup-total"><span>ยอดอาหาร</span><strong>{{ CheckoutQuote::baht($order->total_satang) }} บาท</strong></p>
-                @endunless
+                <p class="pickup-total" data-pickup-total @if ($totalSatang === null) hidden @endif>
+                    <span data-pickup-total-label>{{ $order->status === OrderStatus::Served ? 'ยอดที่ชำระ' : 'ยอดที่ต้องชำระ' }}</span>
+                    <strong data-pickup-amount>{{ $totalSatang === null ? '' : CheckoutQuote::baht($totalSatang).' บาท' }}</strong>
+                </p>
                 <p class="pickup-muted pickup-handoff-note">รับและชำระที่ร้าน</p>
             </section>
             <a class="pickup-button pickup-button--secondary" href="{{ route('takeaway.index') }}">สั่งกลับบ้านเพิ่ม</a>

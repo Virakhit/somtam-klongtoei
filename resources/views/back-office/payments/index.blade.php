@@ -45,9 +45,9 @@
                             @foreach ($rounds as $round)
                                 <li>
                                     <a href="{{ route('back-office.payments.index', ['session' => $round->getKey()]) }}"
-                                        @if ($selected?->is($round)) aria-current="true" @endif>
+                                        @if (($selected?->is($round) || $shownPayment?->table_session_id === $round->id)) aria-current="true" @endif>
                                         <strong>{{ $round->table->name }}</strong>
-                                        <small>รอบ #{{ $round->getKey() }}</small>
+                                        <small>รอบ #{{ $round->getKey() }} @if ($round->hasPayment()) · ชำระแล้ว @endif</small>
                                         @if ($selected?->is($round))
                                             <x-back-office-icon name="check-circle" class="payment-round-selected" />
                                         @endif
@@ -96,6 +96,17 @@
                             <p>เมื่อมีออเดอร์ในรอบนี้ ให้เปิดสรุปยอดอีกครั้ง</p>
                             <a class="payment-action payment-action--quiet" href="{{ route('back-office.payments.index', ['session' => $selected->id]) }}">อัปเดตยอด</a>
                         </div>
+                        <form class="payment-ticket-column payment-field" method="post" action="{{ route('back-office.payments.close-without-payment', $selected) }}">
+                            @csrf
+                            <label for="close-reason">เหตุผลที่ปิดรอบโดยไม่รับชำระ</label>
+                            <input type="text" name="close_reason" id="close-reason" maxlength="500" required
+                                value="{{ is_string(old('close_reason')) ? old('close_reason') : '' }}"
+                                @error('close_reason') aria-invalid="true" aria-describedby="close-reason-error" @enderror>
+                            @error('close_reason')
+                                <p class="payment-notice payment-notice--error" id="close-reason-error" role="alert">{{ $message }}</p>
+                            @enderror
+                            <button type="submit" class="payment-action payment-action--secondary">ปิดรอบโดยไม่รับชำระ</button>
+                        </form>
                     @endif
                     @includeWhen($quote->cancellations->isNotEmpty(), 'back-office.payments.cancellations', ['cancellations' => $quote->cancellations])
                 @elseif ($shownPayment)
@@ -105,7 +116,9 @@
                             <h2 id="checkout-heading">{{ $shownPayment->tableSession->table->name }}</h2>
                             <p class="payment-muted">รอบ #{{ $shownPayment->table_session_id }}</p>
                         </div>
-                        <span class="payment-state payment-state--paid">ยืนยันแล้ว · ปิดรอบแล้ว</span>
+                        <span class="payment-state payment-state--paid">
+                            {{ $shownPayment->tableSession->closed_at ? 'ยืนยันแล้ว · ปิดรอบแล้ว' : 'ยืนยันแล้ว · รอเสิร์ฟให้ครบ' }}
+                        </span>
                     </header>
                     <div class="payment-ticket-column payment-receipt">
                         <dl class="payment-amounts">
@@ -126,6 +139,22 @@
                         @endif
                     </div>
                     @includeWhen($shownCancellations->isNotEmpty(), 'back-office.payments.cancellations', ['cancellations' => $shownCancellations])
+                @elseif ($unpaidClosedRound)
+                    <header class="payment-ticket-heading">
+                        <div>
+                            <h2 id="checkout-heading">{{ $unpaidClosedRound->table->name }}</h2>
+                            <p class="payment-muted">รอบ #{{ $unpaidClosedRound->id }}</p>
+                        </div>
+                        <span class="payment-state">ปิดรอบโดยไม่รับชำระแล้ว</span>
+                    </header>
+                    <div class="payment-ticket-column payment-receipt">
+                        <dl class="payment-amounts">
+                            <div><dt>ผู้ปิดรอบ</dt><dd>{{ $unpaidClosedRound->unpaidClosure->closer->backOfficeDisplayName() }}</dd></div>
+                            <div><dt>เวลาปิด</dt><dd><time datetime="{{ $unpaidClosedRound->closed_at->toIso8601String() }}">{{ $unpaidClosedRound->closed_at->tz('Asia/Bangkok')->format('d/m/Y H:i') }}</time></dd></div>
+                            <div><dt>เหตุผล</dt><dd class="payment-person">{{ $unpaidClosedRound->unpaidClosure->reason }}</dd></div>
+                        </dl>
+                        <a class="payment-action payment-action--secondary" href="{{ route('back-office.payments.index') }}">กลับไปหน้าเลือกโต๊ะ</a>
+                    </div>
                 @else
                     <div class="payment-ticket-column payment-blank">
                         <h2 id="checkout-heading">{{ $rounds->isEmpty() ? 'ขณะนี้ไม่มีรอบโต๊ะที่เปิดอยู่' : 'ไม่พบรอบโต๊ะที่เปิดอยู่สำหรับรายการนี้' }}</h2>

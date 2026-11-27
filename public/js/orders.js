@@ -118,9 +118,10 @@ if (queue) {
                     window.location.reload();
                     return;
                 }
-                message.textContent = response.status === 409
+                const validation = response.status === 422 ? await response.json() : null;
+                message.textContent = validation?.errors?.stock?.[0] ?? (response.status === 409
                     ? 'สถานะออเดอร์หรือรอบโต๊ะเปลี่ยนแล้ว กรุณาโหลดคิวใหม่'
-                    : 'อัปเดตสถานะไม่สำเร็จ กรุณาโหลดคิวใหม่แล้วลองอีกครั้ง';
+                    : 'อัปเดตสถานะไม่สำเร็จ กรุณาโหลดคิวใหม่แล้วลองอีกครั้ง');
             } catch {
                 message.textContent = 'ยังไม่ได้รับผลยืนยัน กรุณาโหลดคิวใหม่เพื่อตรวจสถานะ';
             }

@@ -8,8 +8,11 @@ use App\Models\User;
 use App\Services\GuestOrderOwnership;
 use App\Services\Reviews\OrderClaim;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
@@ -32,6 +35,11 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->environment('local', 'testing') && config('dev.hot_file')) {
             Vite::useHotFile(config('dev.hot_file'));
         }
+
+        RateLimiter::for('pickup-status', static fn (Request $request): array => [
+            Limit::perMinute(60)->by('session:'.hash('sha256', $request->session()->getId())),
+            Limit::perMinute(600)->by('all'),
+        ]);
 
         // Logging in starts a new QR history, including on a shared device.
         Event::listen(Login::class, static function (): void {

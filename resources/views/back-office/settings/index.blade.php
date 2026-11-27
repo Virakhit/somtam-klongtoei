@@ -1,3 +1,5 @@
+@use('App\Enums\StockShortageMode')
+
 @php
     $fields = [
         'name' => ['label' => 'ชื่อร้าน', 'type' => 'text', 'autocomplete' => 'organization', 'max' => 100],
@@ -6,8 +8,14 @@
         'address' => ['label' => 'ที่อยู่ร้าน', 'type' => 'textarea', 'autocomplete' => 'street-address', 'max' => 500],
         'opening_hours' => ['label' => 'เวลาเปิดบริการ', 'type' => 'textarea', 'max' => 255,
             'hint' => 'เช่น อังคาร–อาทิตย์ 11:00–22:00 ปิดวันจันทร์'],
+        'stock_shortage_mode' => ['label' => 'เมื่อวัตถุดิบไม่พอ', 'type' => 'select', 'max' => null,
+            'options' => StockShortageMode::cases(),
+            'hint' => 'ใช้สูตรอาหารและยอดสต็อกในระบบกับออเดอร์ QR, Mobile POS และกลับบ้าน'],
     ];
-    $saved = ['name' => $shopProfile->displayName()];
+    $saved = [
+        'name' => $shopProfile->displayName(),
+        'stock_shortage_mode' => ($shopProfile->stock_shortage_mode ?? StockShortageMode::CheckManually)->value,
+    ];
     $values = $invalid = [];
     $profileErrors = $errors->getBag('shopProfile');
 
@@ -89,6 +97,11 @@
                                 @include('back-office.settings.field', ['field' => $field])
                             @endforeach
                         </div>
+                    </section>
+
+                    <section class="shop-settings-section" aria-labelledby="shop-settings-stock">
+                        <h3 id="shop-settings-stock">สต็อกและการรับออเดอร์</h3>
+                        @include('back-office.settings.field', ['field' => 'stock_shortage_mode'])
                     </section>
 
                     <footer class="shop-settings-actions">

@@ -10,7 +10,7 @@
             <span class="payment-icon payment-icon--hero"><x-back-office-icon name="receipt" /></span>
             <div>
                 <h1>ทวนการปรับรายการ</h1>
-                <p class="payment-muted">{{ $round->table->name }} · รอบ #{{ $round->id }}</p>
+                <p class="payment-muted">{{ isset($pickup) ? 'กลับบ้าน '.$pickup->pickupNumber() : $round->table->name.' · รอบ #'.$round->id }}</p>
             </div>
         </header>
 

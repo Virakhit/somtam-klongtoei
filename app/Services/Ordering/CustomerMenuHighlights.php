@@ -2,15 +2,17 @@
 
 namespace App\Services\Ordering;
 
-use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Promotion;
+use App\Services\MenuCatalog;
 use App\Services\Reports\SalesReportPeriod;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 class CustomerMenuHighlights
 {
+    public function __construct(private readonly MenuCatalog $catalog) {}
+
     /** @return Collection<int, string> */
     public function bestSellersToday(): Collection
     {
@@ -22,7 +24,7 @@ class CustomerMenuHighlights
     {
         $today = CarbonImmutable::today(SalesReportPeriod::TIMEZONE)->toDateString();
         $period = new SalesReportPeriod($today, $today);
-        $available = MenuItem::query()->available()->select('id', 'name');
+        $available = $this->catalog->available()->without('options')->select('id', 'name');
 
         // Link sales to the same catalog item even if the shop has renamed it.
         return Order::query()->billable()

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\BackOfficeRole;
 use App\Enums\PromotionDiscountType;
 use App\Models\MenuItem;
+use App\Models\Order;
 use App\Models\Promotion;
 use App\Models\ShopPaymentSetting;
 use App\Models\Table;
@@ -131,6 +132,47 @@ class ShopPaymentSettingsTest extends TestCase
 
         $this->put($bank, array_fill_keys(array_keys(self::BANK), ''))->assertRedirect($settingsPage.'#shop-pay-bank');
         $this->get($paymentUrl)->assertOk()->assertSee('ร้านยังไม่ได้ตั้ง QR ชำระเงิน')->assertDontSee('0012345678');
+    }
+
+    public function test_pickup_checkout_uses_shop_transfer_settings_and_the_adjusted_amount(): void
+    {
+        Storage::fake('local');
+        config(['payments.qr_image_path' => null]);
+        $menu = MenuItem::create(['name' => 'ส้มตำกลับบ้าน', 'price_satang' => 7900, 'is_available' => true]);
+        $ticket = $this->postJson(route('takeaway.store'), [
+            'request_id' => (string) Str::uuid(),
+            'items' => [['menu_item_id' => $menu->id, 'quantity' => 2]],
+        ])->assertCreated()->json();
+        $pickup = Order::findOrFail($ticket['id']);
+        $pickupUrl = route('back-office.pickups.show', $pickup);
+        $shop = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
+        $employee = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
+        $this->actingAs($employee);
+        foreach (['accepted', 'preparing', 'ready'] as $status) {
+            $this->patchJson(route('back-office.orders.update', $pickup), ['status' => $status])->assertOk();
+        }
+
+        $this->get($pickupUrl)->assertOk()->assertSee('ร้านยังไม่ได้ตั้งค่า QR หรือบัญชีรับโอน')->assertSee('เงินสด');
+        $this->actingAs($shop)->post(route('back-office.settings.payments.qr.update'), ['_method' => 'PUT', 'qr_image' => $this->image()])
+            ->assertSessionHas('shop_qr_status');
+        $imageUrl = app(ShopPaymentQr::class)->url();
+        $this->put(route('back-office.settings.payments.bank.update'), self::BANK)->assertSessionHas('shop_bank_status');
+        $this->actingAs($employee)->get($pickupUrl)->assertOk()->assertSee('src="'.$imageUrl.'"', false)
+            ->assertSeeText('สแกน QR แล้วกรอกยอด 158.00 บาท')->assertSee('แสดง QR และบัญชีรับโอน')
+            ->assertSee(self::BANK['bank_name'])->assertSee(self::BANK['account_holder'])->assertSee(self::BANK['account_number']);
+        $this->get($imageUrl)->assertOk()->assertHeader('Content-Type', 'image/png');
+
+        $review = $this->post(route('back-office.pickups.cancellations.preview', [$pickup, $pickup->items()->sole()]), [
+            'quantity' => 1, 'reason' => 'incomplete',
+        ])->assertOk()->viewData('confirmationUrl');
+        $this->post($review)->assertRedirect($pickupUrl)->assertSessionHasNoErrors();
+        $this->get($pickupUrl)->assertOk()->assertSeeText('สแกน QR แล้วกรอกยอด 79.00 บาท')
+            ->assertDontSee('158.00 บาท')->assertDontSee('ร้านยังไม่ได้ตั้งค่า QR หรือบัญชีรับโอน');
+        $this->get($ticket['status_url'])->assertOk()->assertSee('79.00 บาท')->assertDontSee($imageUrl)->assertDontSee(self::BANK['account_number']);
+
+        $this->actingAs($shop)->delete(route('back-office.settings.payments.qr.destroy'))->assertSessionHas('shop_qr_status');
+        $this->get($pickupUrl)->assertOk()->assertSee('แสดงบัญชีรับโอน')->assertSee(self::BANK['account_number'])
+            ->assertDontSee($imageUrl)->assertDontSee('ร้านยังไม่ได้ตั้งค่า QR หรือบัญชีรับโอน');
     }
 
     public function test_a_rejected_or_failed_replacement_keeps_the_previous_qr_active(): void

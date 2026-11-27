@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Enums\BackOfficeRole;
 use App\Enums\OrderSource;
 use App\Enums\OrderStatus;
+use App\Enums\PromotionDiscountType;
 use App\Models\Ingredient;
 use App\Models\InventoryMovement;
 use App\Models\MenuItem;
 use App\Models\MenuOption;
 use App\Models\Order;
+use App\Models\Promotion;
 use App\Models\Table;
 use App\Models\TableSession;
 use App\Models\User;
@@ -145,6 +147,117 @@ class PickupOrderingTest extends TestCase
         $this->assertSame(11000, $result->netSatang);
         $this->assertSame(1, $result->confirmedSessions);
         $this->assertSame([['name' => $menu->name, 'quantity' => 2]], $result->menuItems);
+    }
+
+    public function test_staff_reviews_pickup_adjustments_and_customer_tracking_uses_the_final_payable_amount(): void
+    {
+        $menu = $this->menu();
+        $side = MenuItem::create(['name' => 'ข้าวเหนียว', 'price_satang' => 2500, 'is_available' => true]);
+        $payload = $this->payload($menu);
+        $payload['items'][0]['quantity'] = 3;
+        $payload['items'][] = ['menu_item_id' => $side->id, 'quantity' => 1];
+        $ticket = $this->postJson(route('takeaway.store'), $payload)->assertCreated()->json();
+        $other = Order::findOrFail($this->postJson(route('takeaway.store'), $this->payload($menu))->assertCreated()->json('id'));
+        $order = Order::findOrFail($ticket['id']);
+        [$mainItem, $sideItem] = $order->items()->orderBy('id')->get()->all();
+        $preview = route('back-office.pickups.cancellations.preview', [$order, $mainItem]);
+        $sidePreview = route('back-office.pickups.cancellations.preview', [$order, $sideItem]);
+        $show = route('back-office.pickups.show', $order);
+        $pay = route('back-office.pickups.confirm', $order);
+        $adjustment = ['quantity' => 1, 'reason' => 'incomplete'];
+        $staff = User::factory()->create(['name' => 'พนักงานรับชำระ', 'back_office_role' => BackOfficeRole::Employee]);
+
+        $this->post($preview, $adjustment)->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->create())->post($preview, $adjustment)->assertForbidden();
+        $this->actingAs($staff)->post($preview, $adjustment)->assertRedirect($show)->assertSessionHasErrors('item_cancellation');
+        $this->get($show)->assertOk()->assertDontSee('ทวนยอดหลังปรับ');
+        foreach (['accepted', 'preparing', 'ready'] as $status) {
+            $this->patchJson(route('back-office.orders.update', $order), ['status' => $status])->assertOk();
+        }
+
+        $round = $order->tableSession;
+        $promotion = Promotion::forceCreate([
+            'name' => 'ส่วนลดกลับบ้าน', 'discount_type' => PromotionDiscountType::Fixed, 'discount_value' => 500,
+            'minimum_subtotal_satang' => 0, 'starts_at' => now()->subHour(), 'ends_at' => now()->addHour(), 'is_active' => true,
+        ]);
+        $checkout = app(CheckoutService::class);
+        $checkout->selectPromotion($round, $promotion->id);
+        $oldVersion = $checkout->quote($round)->version();
+        $this->get($show)->assertOk()->assertSee('ปรับรายการ ตำไทยกลับบ้าน')->assertSee('185.00 บาท');
+        $this->post(route('back-office.pickups.cancellations.preview', [$order, $other->items()->sole()]), $adjustment)->assertNotFound();
+        $this->post(route('back-office.pickups.cancellations.store', [$order, $mainItem]), $adjustment)
+            ->assertStatus(303)->assertSessionHasErrors('item_cancellation');
+
+        $review = $this->post($preview, $adjustment)->assertOk()->assertSee($order->pickupNumber())
+            ->assertSee('185.00 บาท')->assertSee('55.00 บาท')->assertSee('130.00 บาท')->viewData('confirmationUrl');
+        $staleReview = $this->post($sidePreview, $adjustment)->assertOk()->viewData('confirmationUrl');
+        $this->assertDatabaseCount('order_item_cancellations', 0);
+        $this->post(str_replace('quantity=1', 'quantity=2', $review))->assertStatus(303)->assertSessionHasErrors('item_cancellation');
+        $this->post($review)->assertStatus(303)->assertSessionHasNoErrors();
+        $this->post($review)->assertStatus(303)->assertSessionHasNoErrors();
+        $this->post($staleReview)->assertStatus(303)->assertSessionHasErrors('item_cancellation');
+        $this->assertDatabaseCount('order_item_cancellations', 1);
+        $this->assertDatabaseHas('order_item_cancellations', [
+            'table_session_id' => $round->id, 'order_item_id' => $mainItem->id, 'quantity' => 1, 'reason' => 'incomplete',
+            'cancelled_by' => $staff->id, 'cancelled_by_name' => $staff->backOfficeDisplayName(), 'before_preparation' => false,
+        ]);
+        $this->assertSame(3, $mainItem->fresh()->quantity);
+        $this->assertSame(2, $mainItem->fresh()->chargedQuantity());
+
+        $tracking = $ticket['status_url'];
+        $this->get($tracking)->assertOk()->assertViewHas('totalSatang', 13000)
+            ->assertSeeText('ตำไทยกลับบ้าน × 2')->assertSeeText('ตัดออก 1 จาก 3')->assertSee('130.00 บาท')
+            ->assertDontSee($staff->backOfficeDisplayName());
+        $this->getJson($tracking)->assertOk()->assertJsonPath('total_satang', 13000)
+            ->assertJsonPath('items.0.charged_quantity', 2)->assertJsonPath('items.0.charged_total_satang', 11000);
+
+        $sideReview = $this->post($sidePreview, ['quantity' => 1, 'reason' => 'missing'])->assertOk()
+            ->assertSee('105.00 บาท')->viewData('confirmationUrl');
+        $this->post($sideReview)->assertStatus(303)->assertSessionHasNoErrors();
+        $this->assertSame(0, $sideItem->fresh()->chargedQuantity());
+        $this->post($pay, ['payment_method' => 'qr', 'received_baht' => '105.00', 'quote_version' => $oldVersion])
+            ->assertRedirect($show)->assertSessionHasErrors('checkout');
+        $this->assertDatabaseCount('payments', 0);
+
+        $outstanding = $this->post($preview, $adjustment)->assertOk()->viewData('confirmationUrl');
+        $payment = ['payment_method' => 'qr', 'quote_version' => $checkout->quote($round)->version()];
+        $this->post($pay, $payment + ['received_baht' => '130.00'])->assertSessionHasErrors('received_baht');
+        $this->post($pay, $payment + ['received_baht' => '105.00'])->assertRedirect($show)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('payments', ['table_session_id' => $round->id, 'net_satang' => 10500, 'payment_method' => 'qr']);
+        $this->getJson($tracking)->assertOk()->assertJsonPath('status', 'served')->assertJsonPath('total_satang', 10500)
+            ->assertJsonPath('items.1.charged_total_satang', 0);
+        $this->get($tracking)->assertOk()->assertSee('ยอดที่ชำระ')->assertSee('105.00 บาท');
+
+        $this->post($outstanding)->assertStatus(303)->assertSessionHasErrors('item_cancellation');
+        $this->post($preview, $adjustment)->assertStatus(303)->assertSessionHasErrors('item_cancellation');
+        $this->assertDatabaseCount('order_item_cancellations', 2);
+        $this->get($show)->assertOk()->assertSee('รับชำระและส่งมอบแล้ว')->assertSee('ประวัติการตัดรายการ')
+            ->assertSee($staff->backOfficeDisplayName())->assertSee('ได้ไม่ครบ')->assertSee('55.00 บาท')->assertDontSee('ทวนยอดหลังปรับ');
+    }
+
+    public function test_pickup_can_record_handoff_when_adjustments_reduce_the_payable_amount_to_zero(): void
+    {
+        $ticket = $this->postJson(route('takeaway.store'), $this->payload($this->menu()))->assertCreated()->json();
+        $order = Order::findOrFail($ticket['id']);
+        $show = route('back-office.pickups.show', $order);
+        $this->actingAs(User::factory()->create(['back_office_role' => BackOfficeRole::Employee]));
+        foreach (['accepted', 'preparing', 'ready'] as $status) {
+            $this->patchJson(route('back-office.orders.update', $order), ['status' => $status])->assertOk();
+        }
+
+        $review = $this->post(route('back-office.pickups.cancellations.preview', [$order, $order->items()->sole()]), [
+            'quantity' => 2, 'reason' => 'missing',
+        ])->assertOk()->viewData('confirmationUrl');
+        $this->post($review)->assertRedirect($show)->assertSessionHasNoErrors();
+        $this->get($show)->assertOk()->assertSee('กรอกยอดรับ 0 บาทเพื่อบันทึกการส่งมอบ')->assertDontSee('แสดง QR');
+        $this->getJson($ticket['status_url'])->assertOk()->assertJsonPath('total_satang', 0);
+
+        $quote = app(CheckoutService::class)->quote($order->tableSession);
+        $this->post(route('back-office.pickups.confirm', $order), [
+            'quote_version' => $quote->version(), 'payment_method' => 'cash', 'received_baht' => '0',
+        ])->assertRedirect($show)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('payments', ['table_session_id' => $order->table_session_id, 'net_satang' => 0, 'payment_method' => 'cash']);
+        $this->getJson($ticket['status_url'])->assertOk()->assertJsonPath('status', 'served')->assertJsonPath('total_satang', 0);
     }
 
     private function menu(): MenuItem

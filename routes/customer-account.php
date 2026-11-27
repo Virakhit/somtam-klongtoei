@@ -8,6 +8,8 @@ use App\Http\Middleware\QrOrderHeaders;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('account')->name('customer.')->group(function (): void {
+    Route::delete('claim', [OrderClaimController::class, 'cancel'])->middleware(['auth.session', QrOrderHeaders::class])->name('claim.cancel');
+
     Route::middleware(['guest', QrOrderHeaders::class])->group(function (): void {
         Route::view('register', 'customer.register')->name('register');
         Route::post('register', [AccountController::class, 'store'])->middleware('throttle:6,1,customer-register')->name('register.store');
@@ -21,7 +23,6 @@ Route::prefix('account')->name('customer.')->group(function (): void {
             ->whereNumber(['order', 'item'])->name('reviews.store');
         Route::get('claims/{order}', [OrderClaimController::class, 'show'])->whereNumber('order')->name('claim.show');
         Route::post('claims/{order}', [OrderClaimController::class, 'confirm'])->whereNumber('order')->name('claim.confirm');
-        Route::delete('claim', [OrderClaimController::class, 'cancel'])->name('claim.cancel');
         Route::get('/', [AccountController::class, 'edit'])->name('profile');
         Route::patch('/', [AccountController::class, 'update'])->name('profile.update');
         Route::post('logout', [SessionController::class, 'destroy'])->name('logout');

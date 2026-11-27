@@ -15,6 +15,7 @@ use App\Services\TableSessionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class CustomerOrderClaimTest extends TestCase
@@ -120,6 +121,95 @@ class CustomerOrderClaimTest extends TestCase
         $this->assertNull($order->refresh()->customer_user_id);
     }
 
+    #[DataProvider('customerAuthFlows')]
+    public function test_two_qr_orders_from_one_browser_can_be_selected_and_confirmed_after_authentication(string $entry): void
+    {
+        $first = $this->placeOverQr($this->round, 'จานแรกที่เลือก');
+        $second = $this->placeOverQr($this->round, 'จานที่สองที่เลือก');
+        $history = route('ordering.orders.index', $this->round->qr_token);
+        $this->get($history)->assertOk()->assertSee('name="continue_selecting"', false);
+
+        $this->post($this->select($first), ['continue_selecting' => '1'])->assertRedirect($history);
+        $this->get($history)->assertSee('เลือกไว้ 1 ออเดอร์')->assertSee('เลือกแล้ว')->assertSee('เก็บออเดอร์ไว้ดูย้อนหลัง');
+        $this->post($this->select($second), ['continue_selecting' => '1'])->assertRedirect($history);
+        $this->post($this->select($second), ['continue_selecting' => '1'])->assertRedirect($history);
+        $this->get($history)->assertSee('เลือกไว้ 2 ออเดอร์')->assertSee(route('customer.login'));
+
+        $this->get(route('customer.'.$entry))->assertSee('เลือกไว้ 2 ออเดอร์');
+        if ($entry === 'login') {
+            $member = User::factory()->create();
+            $credentials = ['email' => $member->email, 'password' => 'password'];
+        } else {
+            $credentials = ['name' => 'สมาชิก', 'email' => 'new@example.test',
+                'password' => 'member-password', 'password_confirmation' => 'member-password'];
+        }
+
+        $this->post(route('customer.'.$entry.'.store'), $credentials)
+            ->assertRedirect(route('customer.claim.show', $first))->assertSessionMissing('qr_order_owner_secret');
+        $member = User::sole();
+        $this->assertNull($first->fresh()->customer_user_id);
+        $this->assertNull($second->fresh()->customer_user_id);
+        $this->get(route('customer.claim.show', $first))->assertOk()->assertSee('จานแรกที่เลือก')->assertSee('จานที่สองที่เลือก');
+
+        $this->post(route('customer.claim.confirm', $first))->assertRedirect(route('customer.claim.show', $second));
+        $this->get(route('customer.claim.show', $second))->assertOk()->assertDontSee('จานแรกที่เลือก')->assertSee('จานที่สองที่เลือก');
+        $this->post(route('customer.claim.confirm', $second))->assertRedirect(route('customer.orders.index'))->assertSessionMissing(OrderClaim::SESSION_KEY);
+        $this->assertSame($member->id, $first->fresh()->customer_user_id);
+        $this->assertSame($member->id, $second->fresh()->customer_user_id);
+    }
+
+    public static function customerAuthFlows(): array
+    {
+        return [['login'], ['register']];
+    }
+
+    public function test_previous_single_selection_is_carried_forward_only_with_its_browser_proof(): void
+    {
+        $first = $this->placeOverQr($this->round, 'รายการที่เลือกก่อนอัปเดต');
+        $second = $this->placeOverQr($this->round, 'รายการที่เลือกเพิ่ม');
+        $this->withSession([OrderClaim::SESSION_KEY => ['order' => $first->id, 'round' => $this->round->id, 'member' => null]]);
+        $this->get(route('customer.login'))->assertSee('ออเดอร์ #'.$first->id.' รอยืนยัน');
+        $this->post($this->select($second))->assertRedirect(route('customer.login'));
+        $this->get(route('customer.login'))->assertSee('เลือกไว้ 2 ออเดอร์');
+
+        $this->withSession([
+            OrderClaim::SESSION_KEY => ['order' => $first->id, 'round' => $this->round->id, 'member' => null],
+            'qr_order_owner_secret' => bin2hex(random_bytes(32)),
+        ])->get(route('customer.login'))->assertDontSee('ออเดอร์ #'.$first->id.' รอยืนยัน');
+    }
+
+    public function test_multiple_rounds_recheck_browser_proof_and_linkage_independently_at_confirmation(): void
+    {
+        $member = User::factory()->create();
+        $otherMember = User::factory()->create();
+        $otherRound = app(TableSessionService::class)->open(Table::create(['name' => 'อีกโต๊ะ']));
+        $allowed = $this->placeOverQr($this->round, 'อาหารที่เก็บได้');
+        $changedOwner = $this->placeOverQr($otherRound, 'อาหารที่หลักฐานเปลี่ยน');
+        $linked = $this->placeOverQr($otherRound, 'อาหารที่ผูกแล้ว');
+
+        $this->post($this->select($changedOwner))->assertNotFound();
+        $this->post($this->select($allowed))->assertRedirect(route('customer.login'));
+        foreach ([$changedOwner, $linked] as $order) {
+            $this->post(route('ordering.orders.claim', [$otherRound->qr_token, $order]))->assertRedirect(route('customer.login'));
+        }
+        $changedOwner->update(['guest_owner_hash' => str_repeat('a', 64)]);
+        $linked->forceFill(['customer_user_id' => $otherMember->id])->save();
+        $this->post(route('ordering.orders.claim', [$otherRound->qr_token, $linked]))->assertConflict();
+
+        $this->post(route('customer.login.store'), ['email' => $member->email, 'password' => 'password'])
+            ->assertRedirect(route('customer.claim.show', $allowed));
+        $this->get(route('customer.claim.show', $allowed))->assertOk()->assertSee('อาหารที่เก็บได้')
+            ->assertSee('เปิดออเดอร์นี้จากเบราว์เซอร์ปัจจุบันไม่ได้')->assertSee('ออเดอร์นี้ถูกเก็บไว้กับบัญชีแล้ว')
+            ->assertDontSee('อาหารที่หลักฐานเปลี่ยน')->assertDontSee('อาหารที่ผูกแล้ว');
+        $this->post(route('customer.claim.confirm', $changedOwner))->assertNotFound();
+        $this->post(route('customer.claim.confirm', $linked))->assertConflict();
+        $this->post(route('customer.claim.confirm', $allowed))->assertRedirect(route('customer.orders.index'))
+            ->assertSessionHas('review_notice')->assertSessionMissing(OrderClaim::SESSION_KEY);
+        $this->assertSame($member->id, $allowed->fresh()->customer_user_id);
+        $this->assertNull($changedOwner->fresh()->customer_user_id);
+        $this->assertSame($otherMember->id, $linked->fresh()->customer_user_id);
+    }
+
     public function test_other_guest_legacy_and_pos_orders_cannot_be_selected(): void
     {
         $foreign = $this->place('ออเดอร์ลูกค้าคนแรก');
@@ -194,7 +284,12 @@ class CustomerOrderClaimTest extends TestCase
     {
         $employee = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
         $order = $this->place('รายการรอผูก');
+        $other = $this->place('อีกรายการรอผูก');
+        $this->post($this->select($order));
+        $this->post($this->select($other));
+        $this->delete(route('customer.claim.cancel'))->assertRedirect(route('customer.login'))->assertSessionMissing(OrderClaim::SESSION_KEY);
         $this->post($this->select($order))->assertRedirect(route('customer.login'));
+        $this->post($this->select($other))->assertRedirect(route('customer.login'));
         $this->post('/employee/login', ['email' => $employee->email, 'password' => 'password'])
             ->assertRedirect(route('back-office.employee'))->assertSessionMissing(OrderClaim::SESSION_KEY);
         $this->post($this->select($order))->assertForbidden();
@@ -210,5 +305,16 @@ class CustomerOrderClaimTest extends TestCase
         $this->post($this->select($own));
         $this->post('/account/logout')->assertSessionMissing(OrderClaim::SESSION_KEY);
         $this->assertNull($own->refresh()->customer_user_id);
+    }
+
+    private function placeOverQr(TableSession $round, string $name): Order
+    {
+        $menu = MenuItem::create(['name' => $name, 'price_satang' => 6000, 'is_available' => true]);
+        $id = $this->postJson(route('ordering.orders.store', $round->qr_token), [
+            'request_id' => (string) Str::uuid(),
+            'items' => [['menu_item_id' => $menu->id, 'quantity' => 1]],
+        ])->assertCreated()->json('id');
+
+        return Order::findOrFail($id);
     }
 }

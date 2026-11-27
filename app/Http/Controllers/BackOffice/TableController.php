@@ -81,7 +81,7 @@ class TableController extends Controller
     {
         return view('back-office.tables.history', [
             'table' => $table,
-            'sessions' => $table->sessions()->latest('opened_at')->latest('id')->paginate(25),
+            'sessions' => $table->sessions()->withExists('unpaidClosure')->latest('opened_at')->latest('id')->paginate(25),
         ]);
     }
 

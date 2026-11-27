@@ -27,6 +27,9 @@
         @error('status')
             <p class="orders-notice orders-notice--error" role="alert">{{ $message }}</p>
         @enderror
+        @error('stock')
+            <p class="orders-notice orders-notice--error" role="alert">{{ $message }}</p>
+        @enderror
 
         <div class="orders-queue-layout">
             <details class="orders-round-picker" data-round-picker open>
@@ -63,7 +66,7 @@
                                 <span class="orders-register-time">เปิด {{ $selectedRound->opened_at->timezone('Asia/Bangkok')->format('d/m/Y H:i') }}</span>
                             </p>
                         </div>
-                        @if (! $selectedRound->closed_at)
+                        @if ($selectedRound->acceptsOrders())
                             <a class="orders-button orders-button--primary" href="{{ route('back-office.orders.create', $selectedRound) }}">
                                 <x-back-office-icon name="plus" /> สั่งแทนลูกค้า
                             </a>
@@ -81,7 +84,7 @@
                     @if ($orders->isNotEmpty())
                         <ol class="orders-register-list" start="{{ $orders->firstItem() }}">
                             @foreach ($orders as $order)
-                                @include('back-office.orders.ticket', ['order' => $order, 'roundClosed' => $selectedRound->closed_at !== null])
+                                @include('back-office.orders.ticket', ['order' => $order, 'roundClosed' => $selectedRound->closed_at !== null, 'roundPaid' => $selectedRound->hasPayment()])
                             @endforeach
                         </ol>
                     @else
@@ -104,7 +107,7 @@
             @endif
         </div>
 
-        @if (auth()->user()->can('cancel', \App\Models\Order::class))
+        @if ($selectedRound?->acceptsOrders() && auth()->user()->can('cancel', \App\Models\Order::class))
             <dialog class="orders-cancel-dialog" aria-labelledby="orders-cancel-heading" aria-describedby="orders-cancel-description" data-cancel-dialog>
                 <form method="dialog">
                     <h2 id="orders-cancel-heading">ยืนยันการยกเลิก <span data-cancel-number></span></h2>

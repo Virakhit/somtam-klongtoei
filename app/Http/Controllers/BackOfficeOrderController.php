@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Enums\OrderStatus;
+use App\Enums\StockShortageMode;
 use App\Models\Order;
+use App\Models\ShopSetting;
 use App\Models\TableSession;
+use App\Services\InventoryService;
 use App\Services\MenuCatalog;
 use App\Services\OrderService;
 use App\Services\PendingOrderNotifications;
@@ -17,25 +20,28 @@ use Illuminate\View\View;
 
 class BackOfficeOrderController extends Controller
 {
-    public function index(Request $request, OrderService $orders, PendingOrderNotifications $notifications): View
+    public function index(Request $request, OrderService $orders, PendingOrderNotifications $notifications, InventoryService $inventory): View
     {
-        $rounds = TableSession::query()->forTables()->with('table')->orderByDesc('id');
+        $rounds = TableSession::query()->forTables()->with('table')->withExists('payment')->orderByDesc('id');
         $sessionId = $request->integer('table_session_id');
         $session = $sessionId
             ? (clone $rounds)->findOrFail($sessionId)
             : ((clone $rounds)->open()->first() ?? (clone $rounds)->first());
         $focusedOrder = $request->integer('new_order');
+        $queue = $session === null ? null : Order::query()
+            ->where('table_session_id', $session->id)
+            ->with(['items', 'placedBy:id,name,username'])
+            ->when($focusedOrder > 0, fn ($query) => $query->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$focusedOrder]))
+            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [OrderStatus::Pending->value])
+            ->orderByDesc('id')
+            ->paginate(15, pageName: 'orders_page')->withQueryString();
 
         return view('back-office.orders.index', [
             'rounds' => $rounds->paginate(12, pageName: 'rounds_page')->withQueryString(),
             'selectedRound' => $session,
-            'orders' => $session === null ? null : Order::query()
-                ->where('table_session_id', $session->id)
-                ->with(['items', 'placedBy:id,name,username'])
-                ->when($focusedOrder > 0, fn ($query) => $query->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$focusedOrder]))
-                ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [OrderStatus::Pending->value])
-                ->orderByDesc('id')
-                ->paginate(15, pageName: 'orders_page')->withQueryString(),
+            'orders' => $queue,
+            'stockShortages' => $queue === null || $session->closed_at !== null ? [] : $inventory->shortagesForOrders($queue->getCollection()),
+            'automaticStockPause' => ShopSetting::stockShortageMode() === StockShortageMode::PauseSales,
             'subtotalSatang' => $session === null ? 0 : $orders->subtotalSatang($session->id),
             'notification' => $notifications->summary(),
         ]);
@@ -50,6 +56,7 @@ class BackOfficeOrderController extends Controller
     {
         abort_if($tableSession->isPickup(), 404);
         abort_if($tableSession->closed_at !== null, 409, 'รอบโต๊ะนี้ปิดแล้ว');
+        abort_if($tableSession->hasPayment(), 409, 'รอบโต๊ะนี้รับชำระแล้ว');
 
         return view('orders.compose', [
             'title' => 'Mobile POS',

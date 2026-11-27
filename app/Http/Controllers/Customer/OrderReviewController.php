@@ -43,7 +43,7 @@ class OrderReviewController extends Controller
         $review->rating = $fields['rating'];
         $review->comment = $fields['comment'] ?? null;
         try {
-            $review->save();
+            $review->saveOrFail();
         } catch (UniqueConstraintViolationException) {
             abort(409, 'รายการอาหารนี้มีรีวิวแล้ว');
         }

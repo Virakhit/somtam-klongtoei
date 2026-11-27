@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Enums\StockShortageMode;
 use App\Models\MenuItem;
 use App\Models\MenuOption;
+use App\Models\ShopSetting;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -16,10 +18,18 @@ class MenuCatalog
 
     public const MAX_SPICE_LEVELS = 10;
 
+    public function __construct(private readonly InventoryService $inventory) {}
+
     /** @return Builder<MenuItem> */
     public function available(): Builder
     {
-        return MenuItem::query()->available()->with('options');
+        $menu = MenuItem::query()->available()->with('options');
+
+        if (ShopSetting::stockShortageMode() === StockShortageMode::PauseSales) {
+            $menu->whereNotIn('id', $this->inventory->menuIdsShortOnStock());
+        }
+
+        return $menu;
     }
 
     /**

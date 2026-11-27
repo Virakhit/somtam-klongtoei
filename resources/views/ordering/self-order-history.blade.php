@@ -5,6 +5,7 @@
     $recentOrder = $orders->take(30)->firstWhere('id', $recentOrderId);
     $canUseAccount = auth()->guest() || auth()->user()->can('access-customer-account');
     $canClaim = fn ($order) => $canUseAccount && $order->source === \App\Enums\OrderSource::Qr && $order->customer_user_id === null;
+    $selected = auth()->guest() ? (\App\Services\Reviews\OrderClaim::guestSelection()['orders'] ?? []) : [];
 @endphp
 
 <x-back-office-layout title="ออเดอร์ของคุณ" body-class="self-order-body">
@@ -26,6 +27,10 @@
 
             @if (session('membership_order_notice'))
                 <p class="so-feedback" role="status">กด “เก็บออเดอร์ไว้ดูย้อนหลัง” ที่รายการที่ต้องการเก็บ จากนั้นสมัครสมาชิกหรือเข้าสู่ระบบ</p>
+            @endif
+            @if ($selected)
+                <p class="so-feedback" role="status">เลือกไว้ {{ count($selected) }} ออเดอร์</p>
+                <p><a class="so-link" href="{{ route('customer.login') }}">เข้าสู่ระบบหรือสมัครสมาชิกเพื่อยืนยัน</a></p>
             @endif
 
             @include('ordering.self-order-confirmation')

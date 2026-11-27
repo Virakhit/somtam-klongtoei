@@ -8,7 +8,6 @@ use App\Models\MenuOption;
 use App\Models\Table;
 use App\Models\TableSession;
 use App\Models\User;
-use App\Services\Payments\CheckoutService;
 use App\Services\TableSessionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -94,7 +93,7 @@ class KitchenBoardTest extends TestCase
         }
     }
 
-    public function test_second_screen_cannot_repeat_or_skip_work_and_closed_or_cancelled_orders_leave_the_board(): void
+    public function test_payments_keep_unfinished_orders_on_the_board_until_the_last_order_is_served(): void
     {
         $round = $this->openRound('โต๊ะจ่ายแล้ว');
         $otherRound = $this->openRound('โต๊ะยกเลิก');
@@ -102,6 +101,7 @@ class KitchenBoardTest extends TestCase
         $first = User::factory()->create(['back_office_role' => BackOfficeRole::Employee]);
         $second = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
         $id = $this->actingAs($first)->postJson(route('back-office.orders.store', $round), $this->payload($item))->json('id');
+        $last = $this->postJson(route('back-office.orders.store', $round), $this->payload($item))->assertCreated()->json('id');
         $cancelled = $this->postJson(route('back-office.orders.store', $otherRound), $this->payload($item))->json('id');
         $url = route('back-office.orders.update', $id);
 
@@ -113,12 +113,35 @@ class KitchenBoardTest extends TestCase
         $this->assertOrderStatusShown($this->snapshot(), $id, 'preparing');
 
         $this->actingAs($second)->patch(route('back-office.orders.cancel', $cancelled))->assertRedirect();
-        $checkout = app(CheckoutService::class);
-        $checkout->confirm($round, $second, $checkout->quote($round)->version(), 8000);
+        $paymentPage = route('back-office.payments.index', ['session' => $round->id]);
+        $quote = $this->get($paymentPage)->assertOk()->viewData('quote');
+        $this->post(route('back-office.payments.confirm', $round), [
+            'quote_version' => $quote->version(), 'received_baht' => '160',
+        ])->assertSessionHasNoErrors();
 
-        $this->patchJson($url, ['status' => 'ready'])->assertConflict();
+        $this->assertNull($round->fresh()->closed_at);
+        $this->get($paymentPage)->assertOk()->assertSee('ยืนยันแล้ว · รอเสิร์ฟให้ครบ');
+        $this->assertOrderStatusShown($this->snapshot(), $id, 'preparing');
+        $this->assertOrderStatusShown($this->snapshot(), $last, 'pending');
+        $this->patchJson($url, ['status' => 'ready'])->assertOk();
+        $this->assertOrderStatusShown($this->snapshot(), $id, 'ready');
+        $this->patchJson($url, ['status' => 'served'])->assertOk();
+        $this->assertNull($round->fresh()->closed_at);
+        $this->assertTrue($round->table->activeSession()->sole()->is($round));
+
+        $lastUrl = route('back-office.orders.update', $last);
+        foreach (['accepted', 'preparing', 'ready'] as $status) {
+            $this->patchJson($lastUrl, ['status' => $status])->assertOk();
+            $this->assertOrderStatusShown($this->snapshot(), $last, $status);
+        }
+        $this->patchJson($lastUrl, ['status' => 'served'])->assertOk();
+        $this->assertNotNull($round->fresh()->closed_at);
+        $this->assertNull($round->table->activeSession()->first());
+        $this->get($paymentPage)->assertOk()->assertSee('ยืนยันแล้ว · ปิดรอบแล้ว');
+        $this->assertDatabaseCount('payments', 1);
         $html = $this->snapshot();
         $this->assertStringNotContainsString('data-order-id="'.$id.'"', $html);
+        $this->assertStringNotContainsString('data-order-id="'.$last.'"', $html);
         $this->assertStringNotContainsString('data-order-id="'.$cancelled.'"', $html);
     }
 

@@ -123,10 +123,12 @@ class BackOfficeAuthenticationTest extends TestCase
         $admin = User::factory()->create(['back_office_role' => BackOfficeRole::Admin]);
 
         $this->actingAs($shop)->get(route('back-office.shop'))
-            ->assertOk()->assertSee('ข้อมูลตัวอย่าง')->assertSee('QR-0178')->assertDontSee($admin->email);
+            ->assertOk()->assertSee('ภาพรวมวันนี้')->assertSee('฿0.00')->assertSee('0 รายการ')
+            ->assertSee('ยังไม่มีโต๊ะ')->assertSee('ไม่มีอาหารค้างในคิว')->assertSee('ยังไม่มีรีวิว')
+            ->assertSee('ไม่มีรายการเมนูในช่วงวันที่เลือก')->assertDontSee('ข้อมูลตัวอย่าง')->assertDontSee($admin->email);
 
         $this->get(route('back-office.shop', ['period' => 'yesterday']))
-            ->assertOk()->assertSee('ภาพรวมเมื่อวาน')->assertSee('QR-0092')->assertDontSee('QR-0178');
+            ->assertOk()->assertSee('ภาพรวมเมื่อวาน')->assertSee('฿0.00')->assertSee('ยังไม่มีออเดอร์ในช่วงเวลานี้');
     }
 
     public function test_shop_dashboard_shortcuts_link_to_the_modules_for_the_selected_day(): void

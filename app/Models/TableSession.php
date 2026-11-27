@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Hidden(['qr_token', 'qr_token_hash', 'pickup_request_id'])]
 class TableSession extends Model
@@ -23,6 +24,26 @@ class TableSession extends Model
     public function table(): BelongsTo
     {
         return $this->belongsTo(Table::class);
+    }
+
+    public function payment(): HasOne
+    {
+        return $this->hasOne(Payment::class);
+    }
+
+    public function unpaidClosure(): HasOne
+    {
+        return $this->hasOne(TableSessionClosure::class);
+    }
+
+    public function hasPayment(): bool
+    {
+        return (bool) ($this->payment_exists ?? $this->payment()->exists());
+    }
+
+    public function acceptsOrders(): bool
+    {
+        return $this->closed_at === null && ! $this->hasPayment();
     }
 
     public function scopeOpen(Builder $query): Builder

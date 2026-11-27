@@ -29,7 +29,7 @@ class CheckoutService
         return DB::transaction(function () use ($tableSession, $withOrders, $lockPromotion): ?CheckoutQuote {
             $session = TableSession::query()->sharedLock()->findOrFail($tableSession->getKey());
 
-            return $session->closed_at === null
+            return $session->acceptsOrders()
                 ? $this->readQuote($session, CarbonImmutable::now('UTC'), $lockPromotion, $withOrders)
                 : null;
         }, 5);
@@ -40,6 +40,7 @@ class CheckoutService
         DB::transaction(function () use ($tableSession, $promotionId): void {
             $session = CheckoutRoundLock::acquire($tableSession->id);
             abort_if($session->closed_at !== null, 404);
+            abort_if($session->hasPayment(), 409, 'รอบโต๊ะนี้รับชำระแล้ว');
 
             $selection = DB::table('payment_checkout_promotions')->where('table_session_id', $session->getKey());
 
@@ -69,7 +70,7 @@ class CheckoutService
         return DB::transaction(function () use ($tableSession, $confirmer, $version, $receivedSatang, $method): Payment {
             $session = CheckoutRoundLock::acquire($tableSession->id);
 
-            if (Payment::query()->where('table_session_id', $session->getKey())->exists()) {
+            if ($session->hasPayment()) {
                 throw ValidationException::withMessages(['checkout' => 'รอบโต๊ะนี้ยืนยันยอดแล้ว']);
             }
 
@@ -106,9 +107,35 @@ class CheckoutService
                 'confirmed_at' => $confirmedAt,
             ]);
 
-            $this->sessions->closeAfterPayment($session->getKey(), $confirmedAt);
+            if ($session->isPickup()) {
+                // PickupCheckout records handover in the same transaction.
+                $this->sessions->closeAfterPayment($session->id, $confirmedAt);
+            } else {
+                $this->sessions->closePaidTableWhenFulfilled($session, $confirmedAt);
+            }
 
             return $payment;
+        }, 5);
+    }
+
+    public function closeWithoutPayment(TableSession $tableSession, User $closer, string $reason): void
+    {
+        DB::transaction(function () use ($tableSession, $closer, $reason): void {
+            $session = CheckoutRoundLock::acquire($tableSession->id);
+            abort_unless($closer->canAny(['access-shop', 'access-admin', 'access-employee']), 403);
+            abort_if($session->isPickup(), 404);
+
+            if (! $session->acceptsOrders()) {
+                throw ValidationException::withMessages(['checkout' => 'รอบโต๊ะนี้ปิดหรือรับชำระแล้ว']);
+            }
+
+            if ($this->billableOrders($session)->exists()) {
+                throw ValidationException::withMessages(['checkout' => 'ยังมีออเดอร์ที่ต้องยืนยันยอด กรุณาตรวจบิลอีกครั้ง']);
+            }
+
+            $session->unpaidClosure()->create(['closed_by' => $closer->id, 'reason' => $reason]);
+            $session->closed_at = CarbonImmutable::now('UTC');
+            $session->save();
         }, 5);
     }
 
@@ -161,7 +188,12 @@ class CheckoutService
     /** @return Builder<Order> */
     private function billableOrders(TableSession $tableSession): Builder
     {
-        return Order::query()->billable()->where('table_session_id', $tableSession->getKey());
+        // Preserve stored totals for orders without item rows.
+        return Order::query()->billable()->whereBelongsTo($tableSession)
+            ->when(! $tableSession->isPickup(), fn (Builder $orders) => $orders->where(
+                fn (Builder $orders) => $orders->whereDoesntHave('items')
+                    ->orWhereHas('items', fn (Builder $items) => $items->whereColumn('quantity', '>', 'cancelled_quantity'))
+            ));
     }
 
     public function promotionForSubtotal(?int $promotionId, int $subtotal, CarbonImmutable $at, bool $lockPromotion = false): PromotionQuote

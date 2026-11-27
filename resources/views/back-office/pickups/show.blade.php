@@ -26,8 +26,29 @@
         <div class="pickup-workspace">
             <section class="pickup-card" aria-labelledby="pickup-order-items">
                 <h2 id="pickup-order-items">รายการอาหาร</h2>
-                @include('orders.pickup-items')
-                <p class="pickup-total"><span>ยอดอาหาร</span><strong>{{ CheckoutQuote::baht($order->total_satang) }} บาท</strong></p>
+                @include('orders.pickup-items', ['canAdjustItems' => $quote && ! $payment])
+                <p class="pickup-total"><span>ยอดอาหาร</span><strong>{{ CheckoutQuote::baht($order->chargedTotalSatang()) }} บาท</strong></p>
+                @if ($cancellations->isNotEmpty())
+                    <details class="pickup-adjustment">
+                        <summary>ประวัติการตัดรายการ ({{ $cancellations->count() }})</summary>
+                        <ul class="pickup-items" role="list">
+                            @foreach ($cancellations as $cancellation)
+                                <li>
+                                    <div>
+                                        <strong>{{ $cancellation->orderItem->menu_item_name }} · ตัดออก {{ $cancellation->quantity }} · {{ $cancellation->reason->label() }}</strong>
+                                        @if ($cancellation->before_preparation !== null)
+                                            <small>{{ $cancellation->before_preparation ? 'ก่อนเริ่มทำ' : 'หลังเริ่มทำ' }}</small>
+                                        @endif
+                                        <small>{{ $cancellation->cancelled_by_name ?? 'ไม่พบชื่อผู้ปรับรายการ' }} ·
+                                            <time datetime="{{ $cancellation->created_at->toIso8601String() }}">{{ $cancellation->created_at->tz('Asia/Bangkok')->format('d/m/Y H:i') }}</time>
+                                        </small>
+                                    </div>
+                                    <span>{{ CheckoutQuote::baht($cancellation->quantity * $cancellation->orderItem->unit_price_satang) }} บาท</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </details>
+                @endif
             </section>
 
             @if ($payment)
@@ -47,6 +68,18 @@
                 <section class="pickup-card" aria-labelledby="pickup-checkout">
                     <h2 id="pickup-checkout">รับชำระและส่งมอบ</h2>
                     <p class="pickup-total"><span>ยอดที่ต้องรับ</span><strong>{{ CheckoutQuote::baht($quote->netSatang()) }} บาท</strong></p>
+                    @if ($quote->netSatang() > 0)
+                        @if ($qrUrl || $paymentSettings->hasBankAccount())
+                            <details class="pickup-transfer">
+                                <summary>{{ $qrUrl ? ($paymentSettings->hasBankAccount() ? 'แสดง QR และบัญชีรับโอน' : 'แสดง QR ของร้าน') : 'แสดงบัญชีรับโอน' }}</summary>
+                                <x-payment-qr :quote="$quote" :qr-url="$qrUrl" :transfer-account="$paymentSettings" />
+                            </details>
+                        @else
+                            <p class="pickup-muted">ร้านยังไม่ได้ตั้งค่า QR หรือบัญชีรับโอน พนักงานเลือกชำระด้วยเงินสดได้</p>
+                        @endif
+                    @else
+                        <p class="pickup-muted">ยอดสุทธิ 0.00 บาท กรอกยอดรับ 0 บาทเพื่อบันทึกการส่งมอบ</p>
+                    @endif
                     <form class="pickup-form" action="{{ route('back-office.pickups.confirm', $order) }}" method="post">
                         @csrf
                         <input type="hidden" name="quote_version" value="{{ $quote->version() }}">
@@ -71,6 +104,7 @@
             @elseif ($next = $order->status->next())
                 <section class="pickup-card" aria-labelledby="pickup-progress">
                     <h2 id="pickup-progress">อัปเดตคิว</h2>
+                    @include('back-office.orders.stock-shortage')
                     <form action="{{ route('back-office.orders.update', $order) }}" method="post">
                         @csrf
                         @method('PATCH')
@@ -80,8 +114,12 @@
                             OrderStatus::Ready => 'ทำเสร็จ พร้อมรับ',
                             default => $next->pickupLabel(),
                         })
-                        <button type="submit" name="status" value="{{ $next->value }}" class="pickup-button pickup-button--primary">{{ $action }}</button>
+                        <button type="submit" name="status" value="{{ $next->value }}" class="pickup-button pickup-button--primary"
+                            @disabled($shortages && $automaticStockPause)>{{ $shortages && ! $automaticStockPause ? 'ตรวจของแล้ว · '.$action : $action }}</button>
                     </form>
+                    @if ($shortages && $automaticStockPause)
+                        <a class="pickup-button pickup-button--secondary" href="{{ route('back-office.pickups.show', $order) }}">ตรวจสต็อกอีกครั้ง</a>
+                    @endif
                 </section>
             @endif
         </div>

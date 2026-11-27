@@ -175,6 +175,83 @@ class BackOfficeReportsTest extends TestCase
             ->assertDontSee($menuRowLabel, false);
     }
 
+    public function test_shop_dashboard_uses_report_dates_and_keeps_a_paid_table_in_the_live_queue_until_served(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-22 16:59:00', 'UTC'));
+        $shop = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
+        $this->actingAs($shop);
+        $sessions = app(TableSessionService::class);
+        $yesterdayRound = $sessions->open(Table::create(['name' => 'โต๊ะเมื่อวาน']));
+        $waitingRound = $sessions->open(Table::create(['name' => 'โต๊ะรับชำระก่อนเสิร์ฟ']));
+        $place = function (TableSession $round, string $name, int $satang): int {
+            $menu = MenuItem::create(['name' => $name, 'price_satang' => $satang, 'is_available' => true]);
+
+            return $this->postJson(route('ordering.orders.store', $round->qr_token), [
+                'request_id' => (string) Str::uuid(),
+                'items' => [['menu_item_id' => $menu->id, 'quantity' => 1]],
+            ])->assertCreated()->json('id');
+        };
+        $checkout = function (TableSession $round, string $baht): void {
+            $quote = app(CheckoutService::class)->quote($round);
+            $this->post(route('back-office.payments.confirm', $round), [
+                'quote_version' => $quote->version(), 'received_baht' => $baht,
+            ])->assertRedirect()->assertSessionHasNoErrors();
+        };
+        $oldOrder = $place($yesterdayRound, 'ลาบรอบก่อน', 4250);
+        $waitingOrder = $place($waitingRound, 'แกงรอเสิร์ฟ', 123550);
+        $orderedStates = [OrderStatus::Accepted, OrderStatus::Preparing, OrderStatus::Ready, OrderStatus::Served];
+        foreach ($orderedStates as $status) {
+            $this->patchJson(route('back-office.orders.update', $oldOrder), ['status' => $status->value])->assertOk();
+        }
+        $checkout($yesterdayRound, '42.50');
+
+        $this->travelTo(CarbonImmutable::parse('2026-11-22 17:05:00', 'UTC'));
+        $unpaidRound = $sessions->open(Table::create(['name' => 'โต๊ะวันนี้ยังไม่จ่าย']));
+        $unpaidOrder = $place($unpaidRound, 'ส้มตำยังไม่จ่าย', 8700);
+        foreach ($orderedStates as $status) {
+            $this->patchJson(route('back-office.orders.update', $unpaidOrder), ['status' => $status->value])->assertOk();
+        }
+        $checkout($waitingRound, '1235.50');
+        $this->assertNull($waitingRound->fresh()->closed_at);
+
+        $dashboard = route('back-office.shop');
+        $this->get($dashboard)->assertOk()->assertSee('฿1,235.50')->assertSee('ชำระแล้ว · รอเสิร์ฟ')
+            ->assertSee('data-table-status="paid"', false)->assertSee('data-table-status="checkout"', false)
+            ->assertSee('<dt>00:00</dt><dd>1,235.50 บาท</dd>', false)->assertDontSee('ข้อมูลตัวอย่าง')
+            ->assertViewHas('dashboard', function (array $snapshot) use ($waitingOrder, $unpaidOrder): bool {
+                $this->assertSame(123550, $snapshot['report']->netSatang);
+                $this->assertSame(123550, array_sum($snapshot['report']->hourlyNetSatang));
+                $this->assertSame([['name' => 'แกงรอเสิร์ฟ', 'quantity' => 1]], $snapshot['popular']);
+                $this->assertSame([$waitingOrder], $snapshot['queue']->modelKeys());
+                $this->assertSame([$unpaidOrder], $snapshot['orders']->modelKeys());
+                $this->assertSame(1, $snapshot['orderCount']);
+
+                return true;
+            });
+        $this->get(route('back-office.reports.index', ['from' => '2026-11-23', 'to' => '2026-11-23']))
+            ->assertOk()->assertViewHas('report', fn (SalesReport $report) => $report->netSatang === 123550);
+
+        $this->get(route('back-office.shop', ['period' => 'yesterday']))->assertOk()->assertSee('฿42.50')
+            ->assertSee('<dt>23:00</dt><dd>42.50 บาท</dd>', false)
+            ->assertViewHas('dashboard', function (array $snapshot) use ($waitingOrder, $oldOrder): bool {
+                return $snapshot['report']->netSatang === 4250 && $snapshot['queue']->modelKeys() === [$waitingOrder]
+                    && $snapshot['orders']->modelKeys() === [$waitingOrder, $oldOrder];
+            });
+        $this->get(route('back-office.reports.index', ['from' => '2026-11-22', 'to' => '2026-11-22']))
+            ->assertOk()->assertViewHas('report', fn (SalesReport $report) => $report->netSatang === 4250);
+
+        foreach ($orderedStates as $status) {
+            $this->patchJson(route('back-office.orders.update', $waitingOrder), ['status' => $status->value])->assertOk();
+        }
+        $this->assertNotNull($waitingRound->fresh()->closed_at);
+        $this->get($dashboard)->assertOk()->assertSee('฿1,235.50')->assertSee('ไม่มีอาหารค้างในคิว')
+            ->assertViewHas('dashboard', function (array $snapshot): bool {
+                $table = collect($snapshot['tables'])->firstWhere('name', 'โต๊ะรับชำระก่อนเสิร์ฟ');
+
+                return $table['status'] === 'available';
+            });
+    }
+
     public function test_missing_source_tables_are_distinguished_from_an_empty_report(): void
     {
         $this->actingAs(User::factory()->create(['back_office_role' => BackOfficeRole::Admin]));

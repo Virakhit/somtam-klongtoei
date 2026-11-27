@@ -127,6 +127,13 @@ class OrderItemCancellationTest extends TestCase
         $report = app(SalesReportService::class)->read(new SalesReportPeriod($today, $today));
         $this->assertSame(16000, $report->netSatang);
         $this->assertSame([['name' => 'ตำไทย', 'quantity' => 2]], $report->menuItems);
+
+        // The POS order was entirely removed before preparation and has no outstanding dishes.
+        $this->assertNull($round->fresh()->closed_at);
+        foreach (['ready', 'served'] as $status) {
+            $this->patchJson(route('back-office.orders.update', $qr), ['status' => $status])->assertOk();
+        }
+        $this->assertNotNull($round->fresh()->closed_at);
     }
 
     public function test_guests_members_other_rounds_and_unsigned_requests_cannot_adjust_a_bill(): void
@@ -174,7 +181,7 @@ class OrderItemCancellationTest extends TestCase
         $this->assertDatabaseCount('order_item_cancellations', 0);
     }
 
-    public function test_all_units_can_be_removed_and_the_zero_balance_confirmed(): void
+    public function test_removing_all_units_allows_closing_with_an_audit_and_without_payment(): void
     {
         $round = $this->openRound('โต๊ะ C03');
         $item = app(OrderService::class)->placeFromQr($round->qr_token, $this->lines($this->menu('ไม่ได้เสิร์ฟ', 5000), 2))['order']->items()->sole();
@@ -185,12 +192,14 @@ class OrderItemCancellationTest extends TestCase
         $quote = app(CheckoutService::class)->quote($round);
         $this->assertSame(0, $quote->netSatang());
         $this->post(route('back-office.payments.confirm', $round), ['quote_version' => $quote->version(), 'received_baht' => '0'])
+            ->assertSessionHasErrors('checkout');
+        $this->get(route('back-office.payments.index', ['session' => $round->id]))->assertOk()->assertSee('ปิดรอบโดยไม่รับชำระ');
+        $this->post(route('back-office.payments.close-without-payment', $round), ['close_reason' => 'ตัดออกทั้งหมด'])
             ->assertSessionHas('payment_status');
-        $this->assertSame(0, Payment::sole()->net_satang);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseHas('table_session_closures', ['table_session_id' => $round->id, 'reason' => 'ตัดออกทั้งหมด']);
         $this->assertNotNull($round->fresh()->closed_at);
-        $this->getJson(route('ordering.receipts.export', $round->qr_token))->assertOk()
-            ->assertJsonPath('items.0.quantity', 0)->assertJsonPath('items.0.cancelledQuantity', 2)
-            ->assertJsonPath('paid', '฿0.00');
+        $this->getJson(route('ordering.receipts.export', $round->qr_token))->assertNotFound();
     }
 
     public function test_item_adjustments_reduce_the_back_office_queue_and_customer_order_totals(): void

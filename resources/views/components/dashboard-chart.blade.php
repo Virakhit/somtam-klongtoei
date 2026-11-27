@@ -1,4 +1,4 @@
-@props(['items', 'unit', 'step' => null])
+@props(['items', 'unit', 'step' => null, 'decimals' => 0])
 
 @php
     $largest = max([0, ...array_column($items, 'value')]);
@@ -30,7 +30,7 @@
         <summary>ดูตัวเลขในกราฟ <x-back-office-icon name="chevron" /></summary>
         <dl>
             @foreach ($items as $item)
-                <div><dt>{{ $item['label'] }}</dt><dd>{{ number_format($item['value']) }} {{ $unit }}</dd></div>
+                <div><dt>{{ $item['label'] }}</dt><dd>{{ number_format($item['value'], $decimals) }} {{ $unit }}</dd></div>
             @endforeach
         </dl>
     </details>

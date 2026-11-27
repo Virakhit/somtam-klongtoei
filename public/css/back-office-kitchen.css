@@ -267,7 +267,7 @@
 }
 
 .kitchen-option { color: var(--kitchen-muted); font-size: 1rem; }
-.kitchen-ticket-action { padding: 3px 14px 14px; }
+.kitchen-ticket-action { display: grid; gap: 8px; padding: 3px 14px 14px; }
 .kitchen-ticket-action .kitchen-primary { width: 100%; }
 
 .kitchen-confirm {

@@ -33,22 +33,22 @@ class ClosedRoundReceiptController extends Controller
             return $this->unavailable($export, 404, 'ไม่พบรอบโต๊ะ', 'สแกน QR ที่ได้รับจากร้านเพื่อเปิดบิลของรอบโต๊ะนั้น');
         }
 
-        if ($round->closed_at === null) {
-            return $this->unavailable($export, 409, 'รอบโต๊ะยังเปิดอยู่', 'ดูบิลได้หลังร้านยืนยันยอดและปิดรอบโต๊ะ', route('ordering.orders.create', $token), 'กลับเมนูอาหาร');
-        }
-
         $thanks = route('ordering.orders.thanks', $token);
-        if (! $round->isWithinClosedRoundWindow()) {
+        if ($round->closed_at !== null && ! $round->isWithinClosedRoundWindow()) {
             return $this->unavailable($export, 410, 'หมดเวลาดูบิลแล้ว', self::EXPIRED_MESSAGE, $thanks);
         }
 
         $payment = $this->receipts->confirmedPayment($round);
         if ($payment === null) {
+            if ($round->closed_at === null) {
+                return $this->unavailable($export, 409, 'รอบโต๊ะยังเปิดอยู่', 'ดูบิลได้หลังร้านยืนยันยอด', route('ordering.orders.create', $token), 'กลับเมนูอาหาร');
+            }
+
             return $this->unavailable($export, 404, 'ยังไม่พบยอดที่ยืนยัน', 'รอบโต๊ะนี้ไม่มีรายการชำระที่ยืนยันแล้ว กรุณาตรวจสอบกับพนักงาน', $thanks);
         }
 
         $receipt = $this->receipts->document($round, $payment, $export);
-        if (! $round->isWithinClosedRoundWindow()) {
+        if ($round->closed_at !== null && ! $round->isWithinClosedRoundWindow()) {
             return $this->unavailable($export, 410, 'หมดเวลาดูบิลแล้ว', self::EXPIRED_MESSAGE, $thanks);
         }
 

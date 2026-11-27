@@ -26,7 +26,7 @@ class OrderPromotionController extends Controller
         $session = $this->sessions->resolveRoundForReview($token);
         abort_if($session === null, 404, self::INVALID_ROUND, self::TOKEN_HEADERS);
 
-        return to_route($session->closed_at === null ? 'ordering.orders.index' : 'ordering.orders.thanks', $token,
+        return to_route($session->acceptsOrders() ? 'ordering.orders.index' : 'ordering.orders.thanks', $token,
             headers: self::TOKEN_HEADERS);
     }
 
