@@ -15,6 +15,7 @@ class CustomerReviewController extends Controller
             ->join('order_items', 'order_items.id', '=', 'reviews.order_item_id')
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->where('orders.status', '<>', OrderStatus::Cancelled->value)
+            ->whereColumn('order_items.quantity', '>', 'order_items.cancelled_quantity')
             ->orderByDesc('reviews.created_at')
             ->orderByDesc('reviews.id')
             ->simplePaginate(15, ['order_items.menu_item_name', 'reviews.rating', 'reviews.comment', 'reviews.reply']);

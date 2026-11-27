@@ -220,6 +220,15 @@ class ClosedRoundReviewTest extends TestCase
         $this->post(route('customer.reviews.store', ['order' => $order, 'item' => $item]), ['rating' => 5])
             ->assertConflict();
         $this->assertDatabaseCount('reviews', 0);
+
+        Review::forceCreate([
+            'user_id' => $member->id,
+            'order_item_id' => $item->id,
+            'rating' => 5,
+        ]);
+        $this->get(route('ordering.reviews.index'))->assertOk()
+            ->assertDontSee('เมนูที่ไม่ได้เสิร์ฟ')
+            ->assertSee('ยังไม่มีรีวิวอาหาร');
     }
 
     public function test_cancelled_order_cannot_be_reviewed_and_its_legacy_review_stays_private(): void

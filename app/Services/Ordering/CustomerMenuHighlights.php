@@ -25,8 +25,9 @@ class CustomerMenuHighlights
             ->where('payments.confirmed_at', '<', $period->endExclusiveUtc())
             ->join('order_items', 'order_items.order_id', '=', 'orders.id')
             ->joinSub($available, 'menu', 'menu.id', '=', 'order_items.menu_item_id')
+            ->whereColumn('order_items.quantity', '>', 'order_items.cancelled_quantity')
             ->groupBy('menu.name')
-            ->orderByRaw('SUM(order_items.quantity) DESC')
+            ->orderByRaw('SUM(order_items.quantity - order_items.cancelled_quantity) DESC')
             ->orderBy('menu.name')
             ->limit(3)
             ->toBase()->pluck('menu.name');

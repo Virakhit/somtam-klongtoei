@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\BackOfficeRole;
+use App\Enums\OrderItemCancellationReason;
 use App\Enums\OrderStatus;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -12,6 +13,8 @@ use App\Models\Table;
 use App\Models\TableSession;
 use App\Models\User;
 use App\Services\OrderService;
+use App\Services\Payments\CheckoutService;
+use App\Services\Payments\OrderItemCancellationService;
 use App\Services\TableSessionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -75,6 +78,44 @@ class CustomerMenuHighlightsTest extends TestCase
             ->assertDontSee('<li>อันดับสี่</li>', false)->assertDontSee('<li>เฉพาะออเดอร์ยกเลิก</li>', false)
             ->assertDontSee('ชื่อเดิม')->assertDontSee('ปิดขาย')->assertDontSee('เก็บออกจากร้าน')
             ->assertDontSee($today->qr_token)->assertDontSee($yesterday->qr_token);
+    }
+
+    public function test_bestsellers_exclude_menu_items_that_were_fully_removed_from_the_bill(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-22 18:00:00', 'UTC'));
+        $today = $this->openTable('รอบที่ชำระวันนี้');
+        $guest = $this->openTable('โต๊ะลูกค้า');
+
+        $removed = $this->menu('Z เมนูที่ตัดออกหมด');
+        $kept = $this->menu('A เมนูที่ยังเหลือ');
+        $other = $this->menu('B เมนูรอง');
+
+        $removedOrder = $this->order($today, $removed, 2);
+        $this->order($today, $kept, 1);
+        $this->order($today, $other, 1);
+
+        $staff = User::factory()->create(['back_office_role' => BackOfficeRole::Shop]);
+        $item = $removedOrder->items()->sole();
+        $checkout = app(CheckoutService::class);
+        $quote = $checkout->quote($today);
+
+        app(OrderItemCancellationService::class)->cancel(
+            $today->id,
+            $item->id,
+            2,
+            OrderItemCancellationReason::Missing,
+            (string) Str::uuid(),
+            $quote->version(),
+            10000,
+            $staff,
+        );
+        $this->confirm($today, '2026-11-22 17:00:00');
+
+        $this->get(route('ordering.orders.create', $guest->qr_token))->assertOk()
+            ->assertSee('เมนูขายดีวันนี้')
+            ->assertSee('<li>A เมนูที่ยังเหลือ</li>', false)
+            ->assertSee('<li>B เมนูรอง</li>', false)
+            ->assertDontSee('<li>Z เมนูที่ตัดออกหมด</li>', false);
     }
 
     public function test_guest_notices_show_active_terms_at_start_and_disappear_at_expiry(): void
