@@ -161,6 +161,7 @@ function Get-LanIPv4Address {
 
 function Start-Shop([string] $Php, [switch] $QuickTunnel) {
     $origin = 'http://127.0.0.1:8000'
+    $bindAddress = '127.0.0.1'
     $publicDirectory = (Resolve-Path -LiteralPath 'public').Path
     $router = (Resolve-Path -LiteralPath 'vendor\laravel\framework\src\Illuminate\Foundation\resources\server.php').Path
     $server = $null
@@ -183,6 +184,7 @@ function Start-Shop([string] $Php, [switch] $QuickTunnel) {
         $lanIp = Get-LanIPv4Address
         if (-not $lanIp) { throw 'No active LAN IPv4 address was found. Connect this computer to Wi-Fi or Ethernet and run launcher 3 again.' }
 
+        $bindAddress = '0.0.0.0'
         $origin = 'http://{0}:8000' -f $lanIp
         $env:APP_URL = $origin
         $env:SOMTAM_DEV_ORIGIN = $origin
@@ -190,31 +192,21 @@ function Start-Shop([string] $Php, [switch] $QuickTunnel) {
         $env:APP_CONFIG_CACHE = Join-Path (Get-Location).Path ('bootstrap\cache\lan-{0}.php' -f [guid]::NewGuid())
     }
 
-    Write-Host "Login page: $origin/login"
+    $loginUrl = "$origin/login"
+    Write-Host "Login page: $loginUrl"
     Write-Host 'Keep this window open. Press Ctrl+C to stop.'
     try {
-        if (-not $QuickTunnel) {
-            Push-Location -LiteralPath $publicDirectory
-            try {
-                & $Php -S '0.0.0.0:8000' $router
-                if ($LASTEXITCODE -ne 0) { throw 'The shop server stopped with an error.' }
-            } finally {
-                Pop-Location
-            }
-            return
-        }
-
         # Share the launcher's console so closing it also stops PHP.
-        $startInfo = [Diagnostics.ProcessStartInfo]::new($Php, ('-S 127.0.0.1:8000 "{0}"' -f $router))
+        $startInfo = [Diagnostics.ProcessStartInfo]::new($Php, ('-S {0}:8000 "{1}"' -f $bindAddress, $router))
         $startInfo.WorkingDirectory = $publicDirectory
         $startInfo.UseShellExecute = $false
         $server = [Diagnostics.Process]::Start($startInfo)
 
-        $listener = @{ LocalAddress = '127.0.0.1'; LocalPort = 8000; State = 'Listen'; OwningProcess = $server.Id }
+        $listener = @{ LocalAddress = $bindAddress; LocalPort = 8000; State = 'Listen'; OwningProcess = $server.Id }
         $ready = $false
         $deadline = [DateTime]::UtcNow.AddSeconds(15)
         while (-not $server.HasExited -and [DateTime]::UtcNow -lt $deadline) {
-            & curl.exe --noproxy '*' --fail --silent --max-time 2 --output NUL "$origin/login"
+            & curl.exe --noproxy '*' --fail --silent --max-time 2 --output NUL $loginUrl
             if ($LASTEXITCODE -eq 0) {
                 $ready = [bool] (Get-NetTCPConnection @listener -ErrorAction SilentlyContinue)
                 if ($ready) { break }
@@ -222,6 +214,18 @@ function Start-Shop([string] $Php, [switch] $QuickTunnel) {
             Start-Sleep -Milliseconds 250
         }
         if (-not $ready) { throw "The shop server did not become ready at $origin. Verify that launcher 2 completed." }
+
+        if (-not $QuickTunnel) {
+            try {
+                Start-Process -FilePath $loginUrl -ErrorAction Stop
+            } catch {
+                Write-Warning "Could not open your default browser. Open $loginUrl manually."
+            }
+
+            $server.WaitForExit()
+            if ($server.ExitCode -ne 0) { throw 'The shop server stopped with an error.' }
+            return
+        }
 
         Write-Host 'Starting Cloudflare Quick Tunnel. Its temporary public URL will open in your browser.'
         & (Join-Path $PSScriptRoot 'start-quick-tunnel.ps1') -Cloudflared $cloudflared -Origin $origin
