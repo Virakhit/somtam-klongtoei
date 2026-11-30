@@ -8,7 +8,7 @@
     $orderedMenu = $categories->flatten(1)->sortByDesc(fn ($item) => $menuPhotos->get($item->id) !== null);
 @endphp
 
-<x-back-office-layout :title="$pickup ? 'สั่งกลับบ้าน' : 'สั่งอาหาร'" body-class="self-order-body">
+<x-back-office-layout :title="$pickup ? 'สั่งกลับบ้าน' : 'สั่งอาหาร'" customer body-class="self-order-body">
     <x-slot:head>
         @vite('resources/css/app.css')
         @if ($pickup)
@@ -23,44 +23,50 @@
         @if ($pickup) data-pickup @endif
         @if ($previousDraftScope) data-previous-draft-scope="{{ $previousDraftScope }}" @endif
         data-orders-url="{{ $ordersUrl }}">
-        @include('ordering.self-order-header')
+        <x-customer-masthead :table-name="$tableSession->table->name ?? null" />
         @unless ($pickup)
             @include('ordering.self-order-navigation', ['token' => $tableSession->qr_token, 'active' => 'menu'])
         @endunless
 
         <main class="so-wrap so-page" id="so-main">
             <header class="so-page-heading so-menu-hero">
-                @if ($menu->isNotEmpty())
-                    <img src="{{ $somTamPhoto }}" alt="ส้มตำไทย" width="768" height="512" fetchpriority="high" decoding="async">
-                @endif
-                <h1>{{ $pickup ? 'สั่งกลับบ้าน' : 'เมนูอาหาร' }}</h1>
-            </header>
-
-            @if ($pickup)
-                <div class="pickup-intro">
-                    <p><strong>รับและชำระที่ร้าน</strong> สั่งอาหารแล้วใช้เลขรับอาหารเพื่อติดตามได้จากหน้านี้</p>
-                    @if ($ordersUrl)
-                        <a class="so-secondary" href="{{ $ordersUrl }}">ติดตามออเดอร์ล่าสุด</a>
+                <div class="so-menu-hero__copy">
+                    <h1>{{ $pickup ? 'สั่งกลับบ้าน' : 'เมนูอาหาร' }}</h1>
+                    @if ($pickup)
+                        <p>รับและชำระที่ร้าน</p>
+                        @if ($ordersUrl)
+                            <a class="so-link" href="{{ $ordersUrl }}">ติดตามออเดอร์ล่าสุด <x-back-office-icon name="arrow-right" /></a>
+                        @endif
+                    @elseif ($menu->isNotEmpty())
+                        <p>เลือกสั่งได้ {{ number_format($menu->count()) }} เมนู</p>
                     @endif
                 </div>
-            @else
-            @guest
-                <section class="so-membership" aria-label="สมาชิกของร้าน">
-                    <div>
-                        <strong>สั่งอาหารได้เลย สมัครสมาชิกตามสะดวก</strong>
-                        <p>สมัครเพื่อเก็บออเดอร์ไว้ดูย้อนหลังและรีวิวอาหาร</p>
+                @if ($menu->isNotEmpty())
+                    <img src="{{ $somTamPhoto }}" alt="" width="768" height="512" fetchpriority="high" decoding="async">
+                @endif
+            </header>
+
+            @unless ($pickup)
+                @guest
+                    <details class="so-membership">
+                        <summary><x-back-office-icon name="user" /> สมาชิกของร้าน <x-back-office-icon class="so-membership-chevron" name="chevron" /></summary>
+                        <div class="so-membership-inner">
+                            <div>
+                                <strong>สั่งอาหารได้เลย สมัครสมาชิกตามสะดวก</strong>
+                                <p>สมัครเพื่อเก็บออเดอร์ไว้ดูย้อนหลังและรีวิวอาหาร</p>
+                            </div>
+                            <div class="so-membership-actions" data-membership-actions>
+                                <a class="so-secondary" href="{{ route('ordering.orders.membership', [$tableSession->qr_token, 'register'], absolute: false) }}">สมัครสมาชิก</a>
+                                <a class="so-link" href="{{ route('ordering.orders.membership', [$tableSession->qr_token, 'login'], absolute: false) }}">เข้าสู่ระบบ</a>
+                            </div>
+                        </div>
+                    </details>
+                @elsecan('access-customer-account')
+                    <div class="so-membership">
+                        <a class="so-link" href="{{ route('customer.orders.index', absolute: false) }}"><x-back-office-icon name="user" /> ประวัติออเดอร์สมาชิก</a>
                     </div>
-                    <div class="so-membership-actions" data-membership-actions>
-                        <a class="so-secondary" href="{{ route('ordering.orders.membership', [$tableSession->qr_token, 'register'], absolute: false) }}">สมัครสมาชิก</a>
-                        <a class="so-link" href="{{ route('ordering.orders.membership', [$tableSession->qr_token, 'login'], absolute: false) }}">เข้าสู่ระบบ</a>
-                    </div>
-                </section>
-            @elsecan('access-customer-account')
-                <div class="so-membership">
-                    <a class="so-link" href="{{ route('customer.orders.index', absolute: false) }}"><x-back-office-icon name="user" /> ประวัติออเดอร์สมาชิก</a>
-                </div>
-            @endguest
-            @endif
+                @endguest
+            @endunless
 
             <p class="so-feedback" role="status" tabindex="-1" data-feedback @if (! session('order_notice')) hidden @endif>{{ session('order_notice') }}</p>
             @unless ($pickup)
@@ -74,8 +80,11 @@
 
             @if ($menu->isNotEmpty())
                 <div class="so-filters">
-                    <label for="so-search" class="sr-only">ค้นหาเมนูอาหาร</label>
-                    <input id="so-search" type="search" data-search placeholder="ค้นหาชื่ออาหาร" autocomplete="off">
+                    <div class="so-menu-search">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                        <label for="so-search" class="sr-only">ค้นหาเมนูอาหาร</label>
+                        <input id="so-search" type="search" data-search placeholder="ค้นหาชื่ออาหาร" autocomplete="off">
+                    </div>
                     @if ($categories->count() > 1 || $categories->keys()->contains(fn ($category) => (string) $category !== ''))
                         <div class="so-category-switcher" role="group" aria-label="เลือกหมวดอาหาร">
                             <button type="button" data-category="all" aria-pressed="true">ทั้งหมด</button>

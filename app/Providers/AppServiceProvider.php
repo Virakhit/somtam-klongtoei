@@ -63,6 +63,7 @@ class AppServiceProvider extends ServiceProvider
             'components.back-office-layout',
             'components.back-office-workspace',
             'components.payment-qr',
+            'components.customer-masthead',
             'ordering.self-order',
             'ordering.table-context',
             'orders.compose',

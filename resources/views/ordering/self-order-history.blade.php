@@ -8,7 +8,7 @@
     $selected = auth()->guest() ? (\App\Services\Reviews\OrderClaim::guestSelection()['orders'] ?? []) : [];
 @endphp
 
-<x-back-office-layout title="ออเดอร์ของคุณ" body-class="self-order-body">
+<x-back-office-layout title="ออเดอร์ของคุณ" customer body-class="self-order-body">
     <x-slot:head>
         @vite('resources/css/app.css')
         <script src="{{ asset('js/self-order.js') }}" defer></script>
@@ -16,7 +16,7 @@
     </x-slot:head>
 
     <div class="self-order so-history-screen" data-self-order-history data-history-url="{{ route('ordering.orders.index', $token, absolute: false) }}">
-        @include('ordering.self-order-header')
+        <x-customer-masthead :table-name="$tableSession->table->name ?? null" />
         @include('ordering.self-order-navigation', ['token' => $token, 'active' => 'orders'])
 
         <main class="so-wrap so-page so-history-page" id="so-main">

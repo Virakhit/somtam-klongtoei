@@ -1,5 +1,5 @@
 @php($call = app(\App\Services\TableServiceCalls::class)->status($tableSession->id))
-<form class="so-wrap so-service-call" method="post" data-service-call
+<form class="so-service-call" method="post" data-service-call
     action="{{ route('ordering.service-calls.store', $token, absolute: false) }}"
     data-status-url="{{ route('ordering.service-calls.show', $token, absolute: false) }}"
     data-state="{{ $call['state'] }}">

@@ -1,7 +1,7 @@
 @use('App\Enums\OrderStatus')
 @use('App\Services\Payments\CheckoutQuote')
 
-<x-back-office-layout title="ติดตามออเดอร์กลับบ้าน" body-class="self-order-body">
+<x-back-office-layout title="ติดตามออเดอร์กลับบ้าน" customer body-class="self-order-body">
     <x-slot:head>
         @vite('resources/css/app.css')
         <link rel="stylesheet" href="{{ asset('css/takeaway.css') }}">
@@ -9,7 +9,7 @@
     </x-slot:head>
 
     <div class="self-order">
-        @include('ordering.self-order-header')
+        <x-customer-masthead :table-name="$tableSession->table->name ?? null" />
         <main class="pickup-page pickup-customer" data-pickup-status="{{ $order->status->value }}"
             data-status-url="{{ route('takeaway.show', $order, absolute: false) }}">
             <header class="pickup-card pickup-pass">
