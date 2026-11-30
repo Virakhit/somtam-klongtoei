@@ -129,6 +129,7 @@ class OrderService
             'items.*' => ['required', 'array'],
             'items.*.menu_item_id' => ['required', 'integer', 'min:1'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:99'],
+            'items.*.expected_unit_price_satang' => ['sometimes', 'integer', 'min:0'],
             'items.*.option_ids' => ['sometimes', 'array', 'list', 'max:'.(MenuCatalog::MAX_ADDONS + 1)],
             'items.*.option_ids.*' => ['required', 'integer', 'min:1'],
         ], [
@@ -148,6 +149,7 @@ class OrderService
                 'menu_item_id' => (int) $line['menu_item_id'],
                 'quantity' => (int) $line['quantity'],
                 'option_ids' => $options,
+                ...(isset($line['expected_unit_price_satang']) ? ['expected_unit_price_satang' => (int) $line['expected_unit_price_satang']] : []),
             ];
         }, $validated['items']);
         $requestHash = hash('sha256', json_encode([$source->value, $userId, $lines], JSON_THROW_ON_ERROR));

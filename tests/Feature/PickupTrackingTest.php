@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\MenuItem;
+use App\Models\Table;
+use App\Services\TableSessionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -73,6 +75,23 @@ class PickupTrackingTest extends TestCase
         $this->getJson($secondStatus)->assertOk();
         $this->useBrowser($firstBrowser);
         $this->getJson($firstStatus)->assertOk();
+    }
+
+    public function test_order_history_and_submissions_have_separate_quotas_for_each_browser_on_the_tunnel(): void
+    {
+        $this->freezeTime();
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1']);
+        $round = app(TableSessionService::class)->open(Table::create(['name' => 'A1']));
+        $menu = $this->menu();
+
+        foreach ([Str::random(40), Str::random(40)] as $browser) {
+            $this->useBrowser($browser);
+            $this->get(route('ordering.orders.index', $round->qr_token))->assertOk()->assertHeader('X-RateLimit-Remaining', '179');
+            $this->postJson(route('ordering.orders.store', $round->qr_token), $this->payload($menu))
+                ->assertCreated()->assertHeader('X-RateLimit-Remaining', '29');
+            $this->postJson(route('takeaway.store'), $this->payload($menu))
+                ->assertCreated()->assertHeader('X-RateLimit-Remaining', '19');
+        }
     }
 
     public function test_pickup_tracking_has_a_shared_ceiling_across_ips(): void

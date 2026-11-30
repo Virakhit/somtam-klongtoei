@@ -222,7 +222,8 @@
 .so-detail-content .so-option-error { margin-block-start: .4rem; color: var(--color-error-ink); font-size: var(--text-menu-label); }
 .so-cart-header p { color: var(--color-ink-muted); font-size: var(--text-menu-label); }
 .so-cart-summary strong, .so-cart-line-quantity > strong { font-variant-numeric: tabular-nums; }
-.so-cart-summary strong { font-size: var(--text-menu-heading); }
+.so-cart-summary strong { font-size: 1.55rem; }
+.so-product:focus-within { scroll-margin-block-start: 8rem; }
 
 .so-feedback, .so-error, .so-empty { padding: .8rem .9rem; border-radius: var(--radius-control); }
 .so-feedback { margin-block: .75rem; background: var(--color-success-surface); color: var(--color-success-ink); }
@@ -421,6 +422,29 @@
     .so-product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 39.99rem) {
+    .so-nav-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 .35rem; }
+    .so-navigation { justify-content: space-around; }
+    .so-navigation a, .so-nav-inner .so-service-call button {
+        flex-direction: column;
+        justify-content: center;
+        gap: .15rem;
+        padding: .3rem .18rem;
+        min-height: 3.3rem;
+        font-size: .8rem;
+        line-height: 1.4;
+    }
+    .so-nav-inner .so-service-call { display: contents; }
+    .so-nav-inner .so-service-call button { padding-inline: .55rem; border: 0; }
+    .so-nav-inner .so-service-call [data-call-status]:not(:empty) {
+        grid-column: 1 / -1;
+        padding: .4rem .6rem;
+        margin-block: .25rem;
+        border-radius: .5rem;
+        background: var(--color-category);
+        text-align: center;
+    }
+    .so-nav-inner [data-call-return] { grid-column: 1 / -1; justify-self: center; }
+
     .so-product-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
     .so-product { grid-template-columns: 1fr auto; grid-template-rows: auto; align-items: center; gap: .6rem; padding-block: .65rem; border: 0; border-bottom: 1px solid var(--color-divider); border-radius: 0; }
     .so-product-info { grid-template-columns: clamp(4.5rem, 21vw, 6.5rem) 1fr; grid-template-rows: auto; align-items: center; gap: .8rem; }
@@ -437,7 +461,7 @@
 
 }
 @media (max-width: 22rem) {
-    .so-navigation a { font-size: .82rem; }
+    .so-navigation a { padding-inline: .12rem; }
     .so-navigation { gap: .2rem .35rem; }
     .so-cart-line-photo { width: 2.65rem; }
 }

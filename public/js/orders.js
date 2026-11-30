@@ -457,6 +457,7 @@ if (cart) {
                 menu_item_id: line.itemId,
                 quantity: line.quantity.valueAsNumber,
                 option_ids: line.optionIds,
+                expected_unit_price_satang: line.unitPrice,
             })),
         };
 
@@ -497,6 +498,9 @@ if (cart) {
                 }
                 success.focus();
             } else if (response.status === 422) {
+                if (Array.isArray(result.unit_prices_satang)) {
+                    [...lines.values()].forEach((line, index) => { line.unitPrice = result.unit_prices_satang[index]; });
+                }
                 pendingPayload = null;
                 lockCart(false);
                 if (pos && compose.dataset.reviewing === 'true' && window.location.hash !== '#order-cart') {

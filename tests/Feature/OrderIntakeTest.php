@@ -139,6 +139,29 @@ class OrderIntakeTest extends TestCase
         $this->assertSame(1750, $options[$addon->id]['price_delta_satang']);
     }
 
+    public function test_changed_prices_require_confirmation_before_creating_qr_pos_and_pickup_orders(): void
+    {
+        $round = $this->openRound();
+        $this->actingAs(User::factory()->create(['back_office_role' => BackOfficeRole::Shop]));
+        $routes = [route('ordering.orders.store', $round->qr_token), route('back-office.orders.store', $round), route('takeaway.store')];
+        foreach ($routes as $index => $store) {
+            $item = $this->menuItem();
+            $addon = $item->options()->create(['name' => 'พิเศษ', 'type' => MenuOption::ADDON, 'price_delta_satang' => 500, 'position' => 0]);
+            $input = $this->payload($item);
+            $input['items'][0] += ['option_ids' => [$addon->id], 'expected_unit_price_satang' => 7925];
+            $addon->update(['price_delta_satang' => 1000]);
+            $this->postJson($store, $input)->assertUnprocessable()->assertJsonValidationErrors('prices')
+                ->assertJsonPath('unit_prices_satang.0', 8425);
+            $this->assertDatabaseCount('orders', $index);
+
+            $input['items'][0]['expected_unit_price_satang'] = 8425;
+            $id = $this->postJson($store, $input)->assertCreated()->assertJsonPath('total_satang', 8425)->json('id');
+            $item->update(['price_satang' => 6000]);
+            $this->postJson($store, $input)->assertOk()->assertJsonPath('replayed', true)
+                ->assertJsonPath('id', $id)->assertJsonPath('total_satang', 8425);
+        }
+    }
+
     public function test_unavailable_items_and_invalid_options_reject_the_entire_submission(): void
     {
         $session = $this->openRound();

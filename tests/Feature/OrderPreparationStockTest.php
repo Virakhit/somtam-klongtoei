@@ -48,7 +48,10 @@ class OrderPreparationStockTest extends TestCase
         $this->post($early)->assertSessionHasNoErrors();
         $this->post($early)->assertSessionHasNoErrors();
         $this->post($this->adjustmentUrl($round, $removedItem))->assertSessionHasNoErrors();
+        $this->getJson(route('back-office.orders.notifications'))->assertJsonPath('count', 1);
         $this->post($this->adjustmentUrl($round, $emptyOrder->items()->sole()))->assertSessionHasNoErrors();
+        $this->getJson(route('back-office.orders.notifications'))->assertExactJson(['count' => 0, 'latest_url' => null]);
+        $this->getJson(route('back-office.front-alerts.index'))->assertJsonPath('orders.items', [])->assertJsonPath('orders.count', 0);
         $this->get(route('back-office.kitchen.index'))->assertOk()
             ->assertSee('×1')->assertSee($main->name)->assertDontSee('×2')
             ->assertDontSee($removed->name)->assertDontSee('data-order-id="'.$emptyOrder->id.'"', false);
@@ -108,6 +111,35 @@ class OrderPreparationStockTest extends TestCase
         $this->advance($waiting, 'preparing')->assertOk();
         $this->assertSame([-40000, -20000], InventoryMovement::whereNotNull('order_id')->orderBy('id')->get()->pluck('delta')->all());
         $this->assertSame(140000, $ingredient->refresh()->on_hand);
+    }
+
+    public function test_payment_rechecks_total_unprepared_stock_and_allows_adjustment_before_retry(): void
+    {
+        $this->shop();
+        $round = $this->round();
+        $ingredient = Ingredient::create(['name' => 'มะนาว', 'base_unit' => 'ลูก']);
+        $menu = $this->menu('ตำมะนาว', $ingredient);
+        $this->changeMode('pause_sales');
+        $this->receive($ingredient, '2');
+        $store = route('back-office.orders.store', $round);
+        $first = $this->postJson($store, $this->payload([[$menu, 1]]))->assertCreated()->json('id');
+        $second = $this->postJson($store, $this->payload([[$menu, 1]]))->assertCreated()->json('id');
+        $this->advance($first, 'accepted')->assertOk();
+
+        $page = route('back-office.payments.index', ['session' => $round->id]);
+        $quote = $this->get($page)->assertOk()->assertSee('id="payment-confirm"', false)->viewData('quote');
+        $confirm = route('back-office.payments.confirm', $round);
+        $this->adjustStock($ingredient, '-1');
+        $this->get($page)->assertOk()->assertSee('มะนาว ขาด 1 ลูก')->assertDontSee('id="payment-confirm"', false);
+        $this->post($confirm, ['quote_version' => $quote->version(), 'received_baht' => '120'])
+            ->assertSessionHasErrors('checkout');
+        $this->assertDatabaseCount('payments', 0);
+
+        $this->post($this->adjustmentUrl($round, Order::findOrFail($second)->items()->sole()))->assertSessionHasNoErrors();
+        $this->advance($first, 'preparing')->assertOk();
+        $quote = $this->get($page)->assertOk()->assertSee('id="payment-confirm"', false)->viewData('quote');
+        $this->post($confirm, ['quote_version' => $quote->version(), 'received_baht' => '60'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('payments', ['table_session_id' => $round->id, 'net_satang' => 6000]);
     }
 
     #[DataProvider('orderSources')]
