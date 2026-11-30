@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\BackOfficeRole;
 use App\Http\Controllers\BackOffice\InitialPasswordController;
 use App\Http\Controllers\BackOfficeDashboardController;
 use App\Http\Controllers\BackOfficeSessionController;
@@ -32,7 +31,7 @@ Route::middleware(['auth', 'auth.session', RequireBackOfficePasswordChange::clas
     Route::get('/back-office/admin', [BackOfficeDashboardController::class, 'admin'])
         ->middleware('can:access-admin')->name('back-office.admin');
 
-    Route::view('/back-office/employee', 'back-office.dashboard', ['role' => BackOfficeRole::Employee])
+    Route::get('/back-office/employee', [BackOfficeDashboardController::class, 'employee'])
         ->middleware('can:access-employee')->name('back-office.employee');
 
     Route::prefix('back-office')->name('back-office.')->group(function () {
