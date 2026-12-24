@@ -1,10 +1,10 @@
-<x-back-office-layout :title="$tableSession ? 'สั่งอาหาร' : 'QR ใช้งานไม่ได้'" body-class="self-order-body">
+<x-back-office-layout :title="$tableSession ? 'สั่งอาหาร' : 'QR ใช้งานไม่ได้'" customer body-class="self-order-body">
     <x-slot:head>
         @vite('resources/css/app.css')
     </x-slot:head>
 
     <div class="self-order so-qr-page">
-        @include('ordering.self-order-header')
+        <x-customer-masthead :table-name="$tableSession->table->name ?? null" />
 
         <main class="so-wrap so-recovery" id="so-main">
             <div class="so-recovery-card">

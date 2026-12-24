@@ -9,6 +9,7 @@ use App\Models\OrderItemCancellation;
 use App\Models\Payment;
 use App\Models\TableSession;
 use App\Models\User;
+use App\Services\InventoryService;
 use App\Services\Promotions\PromotionQuote;
 use App\Services\Promotions\PromotionService;
 use App\Services\TableSessionService;
@@ -22,6 +23,7 @@ class CheckoutService
     public function __construct(
         private TableSessionService $sessions,
         private PromotionService $promotions,
+        private InventoryService $inventory,
     ) {}
 
     public function quote(TableSession $tableSession, bool $withOrders = false, bool $lockPromotion = false): ?CheckoutQuote
@@ -95,6 +97,11 @@ class CheckoutService
 
             if ($method === PaymentMethod::Qr && $receivedSatang !== $quote->netSatang()) {
                 throw ValidationException::withMessages(['received_baht' => 'ยอดโอนที่ตรวจแล้วไม่ตรงกับยอดสุทธิของรอบนี้']);
+            }
+
+            $stockWarning = $this->inventory->checkoutStockWarning($session);
+            if ($stockWarning !== null) {
+                throw ValidationException::withMessages(['checkout' => $stockWarning]);
             }
 
             $payment = Payment::query()->create([
@@ -171,6 +178,7 @@ class CheckoutService
             $orders,
             $cancellations,
             (int) $totals->latest_order_id,
+            $withOrders ? $this->inventory->checkoutStockWarning($tableSession) : null,
         );
     }
 

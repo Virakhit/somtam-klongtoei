@@ -43,6 +43,7 @@ class PendingOrderNotifications
     {
         return Order::query()->where('status', OrderStatus::Pending->value)
             ->whereHas('tableSession', fn ($query) => $query->open())
+            ->whereHas('items', fn ($items) => $items->needsPreparation())
             ->latest('id');
     }
 

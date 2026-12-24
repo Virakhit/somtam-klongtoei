@@ -37,10 +37,13 @@ class AppServiceProvider extends ServiceProvider
             Vite::useHotFile(config('dev.hot_file'));
         }
 
-        RateLimiter::for('pickup-status', static fn (Request $request): array => [
-            Limit::perMinute(60)->by('session:'.hash('sha256', $request->session()->getId())),
-            Limit::perMinute(600)->by('all'),
-        ]);
+        // A Quick Tunnel presents one origin IP for guests from different tables.
+        foreach (['self-order-history' => 180, 'self-order-submit' => 30, 'pickup-submit' => 20, 'pickup-status' => 60] as $name => $perMinute) {
+            RateLimiter::for($name, static fn (Request $request): array => [
+                Limit::perMinute($perMinute)->by('session:'.hash('sha256', $request->session()->getId())),
+                Limit::perMinute($perMinute * 10)->by('all'),
+            ]);
+        }
 
         // Logging in starts a new QR history, including on a shared device.
         Event::listen(Login::class, static function (): void {
@@ -64,6 +67,7 @@ class AppServiceProvider extends ServiceProvider
             'components.back-office-layout',
             'components.back-office-workspace',
             'components.payment-qr',
+            'components.customer-masthead',
             'ordering.self-order',
             'ordering.table-context',
             'orders.compose',

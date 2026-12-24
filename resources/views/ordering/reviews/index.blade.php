@@ -1,14 +1,9 @@
-<x-back-office-layout title="รีวิวอาหาร" body-class="customer-reviews">
+<x-back-office-layout title="รีวิวอาหาร" customer body-class="customer-reviews">
     <x-slot:head>
         <link rel="stylesheet" href="{{ asset('css/customer-reviews.css') }}">
     </x-slot:head>
 
-    <header class="customer-reviews__brand">
-        <div class="customer-reviews__brand-inner">
-            <img src="{{ asset('images/somtam-jim-jum-mark.webp') }}" alt="" width="42" height="42">
-            <span>{{ ($shopProfile ?? null)?->displayName() ?? config('app.name') }}</span>
-        </div>
-    </header>
+    <x-customer-masthead />
 
     <main class="customer-reviews__layout" id="reviews-start" tabindex="-1">
         <header class="customer-reviews__intro">

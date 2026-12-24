@@ -58,7 +58,8 @@ class EmployeeAccountLifecycleTest extends TestCase
         $rememberCookie = $login->getCookie($rememberName, false)->getValue();
         $rememberToken = $employee->fresh()->getRememberToken();
 
-        $this->get(route('back-office.employee'))->assertOk()->assertSee('เปิด Mobile POS')->assertSee(route('back-office.orders.index'));
+        $this->get(route('back-office.employee'))->assertOk()->assertSee('เปิด Mobile POS')->assertSee(route('back-office.orders.index'))
+            ->assertSee($pos)->assertSee(route('back-office.payments.index', ['session' => $round->id]));
         $this->get(route('back-office.orders.index', ['table_session_id' => $round->id]))->assertOk()->assertSee($pos);
         $this->get($pos)->assertOk()->assertSee('Mobile POS')->assertSee($item->name);
         $orderId = $this->postJson(route('back-office.orders.store', $round), [

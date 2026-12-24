@@ -22,6 +22,7 @@ final readonly class CheckoutQuote
         public ?Collection $orders = null,
         public Collection $cancellations = new Collection,
         public int $latestOrderId = 0,
+        public ?string $stockWarning = null,
     ) {}
 
     public function netSatang(): int

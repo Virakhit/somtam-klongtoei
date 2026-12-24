@@ -1,0 +1,41 @@
+/* The striped edge carries the shopfront identity across customer journeys. */
+.store-masthead {
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--green-dark);
+}
+.store-masthead::before {
+    content: "";
+    display: block;
+    height: 6px;
+    background: repeating-linear-gradient(105deg, var(--green-dark) 0 19px, var(--green-light) 19px 36px);
+}
+.store-masthead__inner {
+    width: min(100%, 70rem);
+    margin-inline: auto;
+    padding: .6rem clamp(1rem, 3vw, 1.5rem);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+.store-masthead__identity, .store-masthead__table {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.store-masthead__identity strong { font-size: clamp(1rem, 2.1vw, 1.28rem); line-height: 1.4; font-weight: 780; }
+.store-masthead__identity img { width: 2.8rem; height: 2.8rem; flex: none; object-fit: contain; }
+.store-masthead__table {
+    flex: 0 0 auto;
+    max-width: 42%;
+    padding: .35rem .75rem;
+    border-radius: 2rem;
+    background: var(--green-light);
+    color: var(--green-dark);
+    font-size: .9rem;
+    font-weight: 700;
+}
+.store-masthead__table svg { width: 1rem; height: 1rem; flex: none; }

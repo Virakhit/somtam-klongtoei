@@ -167,7 +167,11 @@
             </section>
 
             @if ($selected && $quote?->orderCount > 0)
-                @include('back-office.payments.confirm')
+                @if ($quote->stockWarning)
+                    <p class="payment-notice payment-notice--error" role="alert">{{ $quote->stockWarning }}</p>
+                @else
+                    @include('back-office.payments.confirm')
+                @endif
             @endif
         </div>
 

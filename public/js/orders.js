@@ -145,7 +145,7 @@ if (queue) {
 function initializePosFilters(pos) {
     const filters = pos.querySelector('[data-pos-filter]');
     const search = filters.querySelector('[data-menu-search]');
-    const category = filters.querySelector('[data-menu-category]');
+    const categories = filters.querySelector('.orders-pos-categories');
     const forms = [...pos.querySelectorAll('[data-menu-item]')];
     const blank = pos.querySelector('[data-menu-empty]');
     const count = pos.querySelector('[data-menu-count]');
@@ -153,7 +153,7 @@ function initializePosFilters(pos) {
 
     const filter = () => {
         const term = normalize(search.value);
-        const activeCategory = category?.value ?? '';
+        const activeCategory = categories?.querySelector(':checked')?.value ?? '';
         let visible = 0;
         for (const form of forms) {
             form.hidden = (activeCategory && form.dataset.category !== activeCategory)
@@ -165,14 +165,15 @@ function initializePosFilters(pos) {
     };
 
     search.addEventListener('input', filter);
-    category?.addEventListener('change', filter);
+    categories?.addEventListener('change', filter);
     blank.querySelector('[data-clear-filter]').addEventListener('click', () => {
         search.value = '';
-        if (category) category.value = '';
+        if (categories) categories.querySelector('input').checked = true;
         filter();
         search.focus();
     });
     filters.hidden = false;
+    filter();
 }
 
 const compose = document.querySelector('[data-order-compose]');
@@ -457,6 +458,7 @@ if (cart) {
                 menu_item_id: line.itemId,
                 quantity: line.quantity.valueAsNumber,
                 option_ids: line.optionIds,
+                expected_unit_price_satang: line.unitPrice,
             })),
         };
 
@@ -497,6 +499,9 @@ if (cart) {
                 }
                 success.focus();
             } else if (response.status === 422) {
+                if (Array.isArray(result.unit_prices_satang)) {
+                    [...lines.values()].forEach((line, index) => { line.unitPrice = result.unit_prices_satang[index]; });
+                }
                 pendingPayload = null;
                 lockCart(false);
                 if (pos && compose.dataset.reviewing === 'true' && window.location.hash !== '#order-cart') {

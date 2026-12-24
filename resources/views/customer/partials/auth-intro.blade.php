@@ -1,9 +1,8 @@
 <header class="customer-auth__intro">
     <h1 id="customer-title">{{ $title }}</h1>
     <p>{{ $subtitle }}</p>
+    @include('customer.partials.auth-visual')
 </header>
-
-@include('customer.partials.auth-visual')
 
 @if ($selection)
     <div class="customer-claim-note">

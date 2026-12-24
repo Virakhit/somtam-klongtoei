@@ -82,6 +82,7 @@ function initMenu(root) {
     function currentItems() {
         return [...lines.values()].map((line) => ({
             menu_item_id: line.itemId, quantity: line.quantity, option_ids: line.optionIds,
+            expected_unit_price_satang: line.unitPrice,
         }));
     }
 
@@ -325,6 +326,12 @@ function initMenu(root) {
 
             const result = await response.json();
             if (response.status === 422) {
+                if (Array.isArray(result.unit_prices_satang)) {
+                    attempt.items.forEach((item, index) => {
+                        const line = lines.get(lineKey(item.menu_item_id, item.option_ids));
+                        if (line) line.unitPrice = result.unit_prices_satang[index];
+                    });
+                }
                 saveAttempt(null);
                 message(cartError, Object.values(result.errors ?? {}).flat()[0] || 'ตรวจรายการอาหารแล้วลองอีกครั้ง', true);
                 return;

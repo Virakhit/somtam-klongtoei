@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\BackOfficeRole;
+use App\Models\TableSession;
 use App\Models\User;
 use App\Services\Reports\SalesReportPeriod;
 use App\Support\ShopDashboard;
@@ -12,6 +13,16 @@ use Illuminate\Http\Request;
 
 class BackOfficeDashboardController extends Controller
 {
+    public function employee(): View
+    {
+        $rounds = TableSession::query()->forTables()->open()
+            ->select(['id', 'table_id', 'opened_at', 'closed_at'])
+            ->with('table:id,name')->withExists('payment')->get()
+            ->sortBy('table.name', SORT_NATURAL | SORT_FLAG_CASE);
+
+        return view('back-office.dashboard', ['rounds' => $rounds]);
+    }
+
     public function shop(Request $request, ShopDashboard $dashboard): View
     {
         $period = $request->query('period') === 'yesterday' ? 'yesterday' : 'today';

@@ -1,9 +1,6 @@
 .customer-reviews {
     --customer-reviews-width: 69rem;
     --customer-reviews-gap: clamp(16px, 4vw, 36px);
-    --customer-reviews-primary: var(--color-primary, #c73232);
-    --customer-reviews-primary-hover: var(--color-primary-hover, #a61f1f);
-    --customer-reviews-primary-active: var(--color-primary-active, #7a1212);
     min-block-size: 100svh;
     background: var(--paper);
     color: var(--ink);
@@ -14,19 +11,6 @@
 .customer-reviews :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
 .customer-reviews ::selection { background: var(--green-light); color: var(--green-dark); }
 
-.customer-reviews__brand { background: var(--green); color: var(--surface); }
-.customer-reviews__brand-inner {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    max-inline-size: var(--customer-reviews-width);
-    min-block-size: 66px;
-    margin-inline: auto;
-    padding: 8px var(--customer-reviews-gap);
-    font-weight: 720;
-}
-
-.customer-reviews__brand img { flex: none; padding: 2px; border-radius: 12px; background: var(--surface); }
 .customer-reviews__layout {
     display: grid;
     gap: clamp(24px, 4vw, 44px);
@@ -40,7 +24,9 @@
     grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
     min-block-size: 250px;
     border-radius: 16px;
-    background: var(--color-category, var(--green-light));
+    background: var(--green-dark);
+    color: white;
+    overflow: hidden;
 }
 
 .customer-reviews__intro-copy {
@@ -53,9 +39,9 @@
 }
 
 .customer-reviews__intro h1 { font-size: clamp(2rem, 4vw, 2.875rem); line-height: 1.35; font-weight: 800; }
-.customer-reviews__intro-copy p { max-inline-size: 36ch; color: var(--green-dark); text-wrap: pretty; }
+.customer-reviews__intro-copy p { max-inline-size: 36ch; color: var(--green-light); text-wrap: pretty; }
 .customer-reviews__photo { position: relative; min-inline-size: 0; }
-.customer-reviews__photo img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; border-radius: 0 16px 16px 0; }
+.customer-reviews__photo img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; border-radius: 25% 0 0 0 / 85% 0 0 0; }
 
 .customer-reviews__read {
     display: inline-flex;
@@ -66,16 +52,17 @@
     margin-block-start: 8px;
     padding: 8px 16px;
     border-radius: 12px;
-    background: var(--customer-reviews-primary);
-    color: var(--surface);
+    background: var(--surface);
+    color: var(--green-dark);
     font-size: var(--text-menu-label, 14px);
     font-weight: 700;
     text-decoration: none;
     transition: background-color 150ms;
 }
 
-.customer-reviews__read:hover { background: var(--customer-reviews-primary-hover); }
-.customer-reviews__read:active { background: var(--customer-reviews-primary-active); }
+.customer-reviews__read:focus-visible { outline-color: var(--yellow); }
+.customer-reviews__read:hover { background: var(--green-light); }
+.customer-reviews__read:active { background: var(--yellow); }
 .customer-reviews__content { display: grid; gap: 14px; inline-size: min(100%, 55rem); min-inline-size: 0; margin-inline: auto; scroll-margin-block-start: 16px; }
 .customer-reviews__feed-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .customer-reviews__feed-header h2 { margin: 0; font-size: var(--text-menu-heading, 20px); font-weight: 800; }
@@ -93,8 +80,8 @@
     min-inline-size: max-content;
     padding: 4px 10px;
     border-radius: 8px;
-    background: var(--paper);
-    color: var(--ink);
+    background: var(--green-light);
+    color: var(--green-dark);
     font-size: .875rem;
     font-weight: 720;
     font-variant-numeric: tabular-nums;
@@ -138,8 +125,6 @@
 
 @media (max-width: 720px) {
     .customer-reviews__layout { padding-block-start: 16px; gap: 20px; }
-    .customer-reviews__brand-inner { min-block-size: 58px; }
-    .customer-reviews__brand img { width: 38px; height: 38px; }
     .customer-reviews__intro { grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); min-block-size: 174px; }
     .customer-reviews__intro-copy { padding: 14px 12px; gap: 6px; }
     .customer-reviews__intro h1 { font-size: var(--text-menu-heading, 20px); }

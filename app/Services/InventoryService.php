@@ -3,12 +3,16 @@
 namespace App\Services;
 
 use App\Enums\InventoryMovementKind as MovementKind;
+use App\Enums\OrderStatus;
+use App\Enums\StockShortageMode;
 use App\Models\Ingredient;
 use App\Models\InventoryMovement;
 use App\Models\InventoryRecipe;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\ShopSetting;
+use App\Models\TableSession;
 use App\Models\User;
 use App\Support\InventoryQuantity;
 use Illuminate\Support\Collection;
@@ -120,6 +124,21 @@ class InventoryService
     public function ensureStockForAcceptance(Order $order): void
     {
         $this->ensureStockFor($this->preparationLines($order->items()->orderBy('id')->get()));
+    }
+
+    /** Read inside the checkout transaction while the round is locked. */
+    public function checkoutStockWarning(TableSession $round): ?string
+    {
+        if ($round->isPickup() || ShopSetting::stockShortageMode() !== StockShortageMode::PauseSales) {
+            return null;
+        }
+
+        $items = OrderItem::query()->needsPreparation()->whereHas('order', fn ($orders) => $orders
+            ->whereBelongsTo($round)->whereIn('status', [OrderStatus::Pending, OrderStatus::Accepted]))->get();
+        $usage = $this->usageWithLockedRecipes($this->preparationLines($items));
+        $shortages = $this->shortages($usage, $this->ingredients(array_keys($usage), lock: true));
+
+        return $shortages === [] ? null : 'ยังรับชำระไม่ได้ · '.implode(' · ', $shortages).' กรุณาเติมวัตถุดิบหรือปรับรายการในบิล';
     }
 
     /** Called within the order transition transaction, with the order already locked. */

@@ -34,15 +34,15 @@
                             <input type="search" autocomplete="off" placeholder="ค้นหาเมนู" data-menu-search>
                         </label>
                         @if ($categories->count() > 1)
-                            <label class="orders-field">
-                                <span class="orders-sr-only">หมวดอาหาร</span>
-                                <select data-menu-category>
-                                    <option value="">ทุกหมวด</option>
-                                    @foreach ($categories as $category)
-                                        <option value="{{ $category }}">{{ $category }}</option>
-                                    @endforeach
-                                </select>
-                            </label>
+                            <fieldset class="orders-pos-categories">
+                                <legend class="orders-sr-only">หมวดอาหาร</legend>
+                                @foreach (['', ...$categories] as $category)
+                                    <label>
+                                        <input class="orders-sr-only" type="radio" name="menu-category" value="{{ $category }}" @checked($loop->first)>
+                                        <span>{{ $loop->first ? 'ทุกหมวด' : $category }}</span>
+                                    </label>
+                                @endforeach
+                            </fieldset>
                         @endif
                     </div>
                 @endif

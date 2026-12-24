@@ -16,6 +16,8 @@ $subtotalSatang = app(\App\Services\OrderService::class)->subtotalSatang($sessio
 
 ## การส่งออเดอร์ QR
 
+ตะกร้า QR, กลับบ้าน และ Mobile POS ส่ง `expected_unit_price_satang` ต่อรายการ เป็นราคาต่อหน่วยรวมตัวเลือกที่แสดงให้ผู้สั่งเห็น หากราคาปัจจุบันต่างกัน ระบบตอบ HTTP 422 พร้อม `errors.prices` และ `unit_prices_satang` เรียงตามรายการที่ส่ง ตะกร้าแสดงยอดใหม่และรอให้ผู้สั่งยืนยันอีกครั้งก่อนสร้างออเดอร์ ส่วนคำขอเดิมที่บันทึกสำเร็จแล้วจะได้ยอดเดิมเมื่อส่งซ้ำ
+
 ตัวแกะ token ของโมดูลโต๊ะส่งต่อไปที่ `ordering.orders.create` (`GET /order/{token}/menu`) หน้านี้ส่ง `POST /order/{token}/orders` ด้วย session cookie และ CSRF ของ Laravel หรือใช้ปลายทางเดียวกันใน integration tests ด้วย `Accept: application/json` ส่ง `request_id` (UUID ประจำตะกร้า) และ `items` แต่ละรายการมี `menu_item_id`, `quantity` และ `option_ids` เมื่อมีตัวเลือก
 
 เมื่อบันทึกสำเร็จจะได้ HTTP 201 พร้อม `id`, `total_satang` และ `replayed: false` การส่งข้อมูลชุดเดิมและ UUID เดิมด้วยเซสชันลูกค้าเดิมในรอบที่ยังเปิดจะได้ HTTP 200 กับ ID และยอดเดิม ส่ง UUID เดิมจากเซสชันลูกค้าอื่น หรือเปลี่ยนรายการ จะได้ HTTP 409 และ token ของรอบที่ปิดแล้วจะได้ HTTP 404 หน้าสั่งอาหารใช้ JavaScript เพื่อจัดตะกร้าและส่งออเดอร์ ผ่าน QR ได้โดยไม่ต้องมีบัญชีลูกค้า หากคำตอบการส่งขาดหาย หน้าจะเก็บ UUID และรายการเดิมใน sessionStorage ของรอบนั้นไว้สำหรับตรวจผล แม้รีเฟรชหน้าในแท็บเดิม

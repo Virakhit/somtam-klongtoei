@@ -59,6 +59,26 @@ if (alertStatus) alertStatus.textContent = 'กำลังโหลดราย
 
 const tablePanel = document.querySelector('[data-table-panel]');
 
+const shiftSearch = document.querySelector('[data-shift-search]');
+if (shiftSearch) {
+    const input = shiftSearch.querySelector('input');
+    const rows = document.querySelectorAll('#shift-rounds [data-table-name]');
+    const empty = document.querySelector('[data-shift-empty]');
+    const normalize = value => value.trim().normalize('NFC').toLocaleLowerCase('th');
+    function filterRounds() {
+        const query = normalize(input.value);
+        let matches = 0;
+        for (const row of rows) {
+            row.hidden = !normalize(row.dataset.tableName).includes(query);
+            if (!row.hidden) matches++;
+        }
+        empty.hidden = matches > 0;
+    }
+    input.addEventListener('input', filterRounds);
+    shiftSearch.hidden = false;
+    filterRounds();
+}
+
 if (tablePanel) {
     const filters = tablePanel.querySelector('[data-table-filters]');
     const buttons = [...filters.querySelectorAll('[data-status]')];

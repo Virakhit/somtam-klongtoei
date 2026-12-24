@@ -6,6 +6,7 @@ use App\Enums\StockShortageMode;
 use App\Models\MenuItem;
 use App\Models\MenuOption;
 use App\Models\ShopSetting;
+use App\Services\Ordering\OrderPricesChanged;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -48,6 +49,7 @@ class MenuCatalog
             'items.*' => ['required', 'array'],
             'items.*.menu_item_id' => ['required', 'integer', 'min:1'],
             'items.*.quantity' => ['required', 'integer', 'between:1,99'],
+            'items.*.expected_unit_price_satang' => ['sometimes', 'integer', 'min:0'],
             'items.*.option_ids' => ['sometimes', 'array', 'list', 'max:'.(self::MAX_ADDONS + 1)],
             'items.*.option_ids.*' => ['required', 'integer', 'min:1'],
         ], [
@@ -90,6 +92,12 @@ class MenuCatalog
                     'id', 'type', 'name', 'price_delta_satang',
                 ]))->values()->all(),
             ];
+        }
+
+        foreach ($lines as $index => $line) {
+            if (isset($line['expected_unit_price_satang']) && (int) $line['expected_unit_price_satang'] !== $snapshots[$index]['unit_price_satang']) {
+                throw new OrderPricesChanged(array_column($snapshots, 'unit_price_satang'));
+            }
         }
 
         return $snapshots;
