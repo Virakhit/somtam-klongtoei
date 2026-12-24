@@ -21,7 +21,7 @@ return new class extends Migration
         Schema::create('inventory_recipes', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('menu_item_id')->constrained()->cascadeOnDelete();
-            $table->json('lines');
+            if (\Illuminate\Support\Facades\DB::getDriverName() === 'mariadb' && version_compare(\Illuminate\Support\Facades\DB::selectOne('SELECT VERSION() AS version')->version, '10.2.7', '<')) $table->longText('lines'); else $table->json('lines');
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->timestamp('created_at');
             $table->index(['menu_item_id', 'id']);
@@ -43,7 +43,7 @@ return new class extends Migration
             $table->uuid('request_id')->nullable();
             $table->char('request_hash', 64)->nullable();
             $table->foreignId('order_id')->nullable()->constrained()->restrictOnDelete();
-            $table->json('order_usage')->nullable();
+            if (\Illuminate\Support\Facades\DB::getDriverName() === 'mariadb' && version_compare(\Illuminate\Support\Facades\DB::selectOne('SELECT VERSION() AS version')->version, '10.2.7', '<')) $table->longText('order_usage')->nullable(); else $table->json('order_usage')->nullable();
             $table->timestamp('created_at');
             $table->unique(['ingredient_id', 'request_id']);
             $table->unique(['ingredient_id', 'order_id']);

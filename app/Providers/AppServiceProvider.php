@@ -32,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \Illuminate\Support\Facades\Schema::defaultStringLength(191);
         if ($this->app->environment('local', 'testing') && config('dev.hot_file')) {
             Vite::useHotFile(config('dev.hot_file'));
         }

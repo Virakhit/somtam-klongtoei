@@ -25,13 +25,14 @@ return new class extends Migration
             $table->timestamps();
             $table->index(['table_id', 'opened_at']);
 
-            if (in_array(DB::getDriverName(), ['mariadb', 'mysql'], true)) {
+            if (DB::getDriverName() === 'mysql') {
                 $table->unsignedBigInteger('open_table_id')->nullable()
-                    ->virtualAs('CASE WHEN closed_at IS NULL THEN table_id END');
+                    ->storedAs('CASE WHEN closed_at IS NULL THEN table_id END');
                 $table->unique('open_table_id', 'table_sessions_one_open_per_table');
             }
         });
 
+        if (DB::getDriverName() === 'mariadb') DB::statement("ALTER TABLE table_sessions ADD COLUMN open_table_id BIGINT UNSIGNED AS (CASE WHEN closed_at IS NULL THEN table_id END) PERSISTENT, ADD UNIQUE KEY table_sessions_one_open_per_table (open_table_id)");
         if (! in_array(DB::getDriverName(), ['mariadb', 'mysql'], true)) {
             DB::statement('CREATE UNIQUE INDEX table_sessions_one_open_per_table ON table_sessions (table_id) WHERE closed_at IS NULL');
         }

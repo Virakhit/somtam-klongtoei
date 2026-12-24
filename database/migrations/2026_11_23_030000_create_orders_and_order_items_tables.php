@@ -34,7 +34,7 @@ return new class extends Migration
             $table->string('menu_item_name');
             $table->unsignedInteger('quantity');
             $table->unsignedBigInteger('base_price_satang');
-            $table->json('options_snapshot');
+            if (\Illuminate\Support\Facades\DB::getDriverName() === 'mariadb' && version_compare(\Illuminate\Support\Facades\DB::selectOne('SELECT VERSION() AS version')->version, '10.2.7', '<')) $table->longText('options_snapshot'); else $table->json('options_snapshot');
             $table->unsignedBigInteger('unit_price_satang');
             $table->unsignedBigInteger('line_total_satang');
 
